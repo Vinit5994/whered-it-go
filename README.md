@@ -1,0 +1,50 @@
+# Where'd It Go?
+
+An Android app that holds you to account for your time. Every 15 minutes (or whatever you pick) inside your
+active hours the phone buzzes for 2 seconds and asks one question:
+
+**What did you do in the last 15 minutes?**
+
+You write one honest line. Stars for how well it went are optional. Every answer is kept on the phone,
+so at the end of the day you can see exactly where your time went.
+
+## What it does
+- **Setup in one screen**: how often (− / + or 15, 30, 45, 60 min, or any number from 1 to 240), active hours,
+  active days. A second screen asks for the phone permissions it needs. Everything can be changed later.
+- **Buzzes at the end of each block**: with a 9:00 start and 15 min, the first buzz is at 9:15 and asks about 9:00 to 9:15.
+- **Check-in screen** (dark, full screen, also over the lock screen): a big note box, quick answers
+  (*Same as before*, *Break*, *Wasted it*), optional 1 to 5 stars, **Save** and **Skip this one**.
+  With "Display over other apps" it pops up on top of whatever you're using.
+- **Today**: countdown to the next check-in, on / paused, a bar for each slot of the day (done, missed, waiting),
+  your average, "Log what I just did", and the day's notes.
+- **History**: week or month, average and how many you wrote, a bar per day, and each day's notes. Export as CSV.
+- **Settings**: schedule, buzz (vibrate / sound, 1 to 5 seconds), pop-up on or off, phone access, test check-in,
+  export, delete all, pause.
+- An unanswered check-in becomes "Missed" when the next one rings; you can still write it late.
+- Survives reboots, app updates, time and time-zone changes. Uses exact alarm-clock alarms so Doze doesn't delay it.
+- No internet permission, no account. Everything stays in a local SQLite database.
+
+## Install (sideload)
+1. Copy `WheredItGo.apk` to the phone and open it.
+2. Allow "Install unknown apps" for the app you opened it from (Files, Chrome, etc.) when Android asks.
+3. Pick your interval, hours and days, tap **Next**, then tap **Allow** on each row:
+   Notifications, Exact alarms, Display over other apps, No battery limits, and on Android 14+ Full-screen alerts.
+4. Tap **Start**. Settings > "Send a test check-in now" shows the buzz and pop-up straight away.
+
+On Xiaomi, Oppo, Vivo, Realme, OnePlus and Samsung phones also allow **Autostart** and set battery to
+**Unrestricted** for the app in the phone's own settings, or the phone may stop the reminders.
+
+The package id is still `com.selfcheck.pulse`, so this version installs over the earlier "Pulse Check" build and keeps its history,
+as long as it is signed with the same key.
+
+## Build
+`./build.sh` builds `build/WheredItGo.apk` with aapt, javac, dx, zipalign and apksigner
+(Ubuntu: `sudo apt install aapt dalvik-exchange zipalign apksigner default-jdk`). It needs an Android 14 framework jar
+and downloads one from Maven Central if `tools/android-all-14.jar` is missing. If `keystore/debug.keystore` is missing
+it makes a new debug key; a build signed with a different key can't install over an existing one, so keep your key.
+The app is plain Java on the Android framework (no AndroidX), min Android 8.0 (API 26), target Android 14 (API 34).
+
+`./run-tests.sh` runs 11 scheduling unit tests and 9 Robolectric tests that drive the real screens and receivers on
+a simulated Android 14 phone. `app/src/test/stubs` holds tiny test-only stand-ins for androidx.test:monitor.
+
+The Gradle files are there so the project opens in Android Studio; they were not used to build this APK.
