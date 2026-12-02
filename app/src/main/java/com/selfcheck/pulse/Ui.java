@@ -1,12 +1,18 @@
 package com.selfcheck.pulse;
 
 import android.content.Context;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.content.res.ColorStateList;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
+import android.view.MotionEvent;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -140,6 +146,7 @@ public final class Ui {
         b.setBackground(ripple(shape, dp(c, 999), fg == INK ? 0x22000000 : 0x33FFFFFF));
         b.setClickable(true);
         b.setFocusable(true);
+        pressable(b);
         return b;
     }
 
@@ -243,4 +250,83 @@ public final class Ui {
 
     /** Minutes in a block, for "the last 15 minutes". */
     public static String minutesWord(int m) { return m == 1 ? "minute" : "minutes"; }
+
+    // ---------------- Motion ----------------
+
+    /** Ease used for everything that moves: quick start, soft landing. */
+    public static final PathInterpolator EASE = new PathInterpolator(0.2f, 0f, 0f, 1f);
+
+    /** Off when the phone's animations are turned off (accessibility) and in tests. */
+    public static boolean motion() {
+        if ("robolectric".equals(Build.FINGERPRINT)) return false;
+        return ValueAnimator.areAnimatorsEnabled();
+    }
+
+    /** Fades a view in while it rises a little. */
+    public static void enter(View v, long delayMs, float riseDp) {
+        if (!motion()) return;
+        v.setAlpha(0f);
+        v.setTranslationY(dp(v.getContext(), riseDp));
+        v.animate().alpha(1f).translationY(0).setStartDelay(delayMs).setDuration(420).setInterpolator(EASE).start();
+    }
+
+    /** Slides a whole page in from the side (dir 1 = forward, -1 = back) or up (dir 0). */
+    public static void pageIn(View v, int dir) {
+        if (!motion()) return;
+        Context c = v.getContext();
+        v.setAlpha(0f);
+        v.setTranslationX(dir * dp(c, 36));
+        v.setTranslationY(dir == 0 ? dp(c, 10) : 0);
+        v.animate().alpha(1f).translationX(0).translationY(0).setDuration(dir == 0 ? 240 : 360).setInterpolator(EASE).start();
+    }
+
+    /** Pops a view in with a small overshoot. */
+    public static void pop(View v, long delayMs) {
+        if (!motion()) return;
+        v.setScaleX(0.3f);
+        v.setScaleY(0.3f);
+        v.setAlpha(0f);
+        v.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(delayMs).setDuration(520)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+    }
+
+    /** A slow breathing glow for "waiting" dots. */
+    public static void breathe(View v) {
+        if (!motion()) return;
+        ObjectAnimator a = ObjectAnimator.ofFloat(v, View.ALPHA, 1f, 0.25f);
+        a.setDuration(900);
+        a.setRepeatMode(ValueAnimator.REVERSE);
+        a.setRepeatCount(ValueAnimator.INFINITE);
+        a.setInterpolator(new DecelerateInterpolator());
+        a.start();
+    }
+
+    /** Shrinks a button slightly while a finger is on it. */
+    public static void pressable(final View v) {
+        v.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View view, MotionEvent e) {
+                if (!motion() || !view.isEnabled()) return false;
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).setInterpolator(EASE).start();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(EASE).start();
+                }
+                return false;
+            }
+        });
+    }
+
+    /** Big number that shrinks to fit the width of any phone instead of being cut off. */
+    public static TextView fitTitle(Context c, CharSequence s, int maxSp, int minSp, int color) {
+        TextView t = title(c, s, maxSp, color);
+        t.setMaxLines(1);
+        t.setIncludeFontPadding(false);
+        t.setAutoSizeTextTypeUniformWithConfiguration(minSp, maxSp, 2, TypedValue.COMPLEX_UNIT_SP);
+        return t;
+    }
+
+    /** Width of the screen in dp, for picking sizes on small phones. */
+    public static int screenWidthDp(Context c) {
+        return c.getResources().getConfiguration().screenWidthDp;
+    }
 }

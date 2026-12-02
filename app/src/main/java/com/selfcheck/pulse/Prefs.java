@@ -19,7 +19,14 @@ public final class Prefs {
     public void setSetupDone(boolean v) { sp.edit().putBoolean("setup_done", v).apply(); }
 
     public boolean enabled() { return sp.getBoolean("enabled", true); }
-    public void setEnabled(boolean v) { sp.edit().putBoolean("enabled", v).apply(); }
+    public void setEnabled(boolean v) { sp.edit().putBoolean("enabled", v).putLong("paused_until", 0).apply(); }
+
+    /** While set and in the future, reminders sleep until this time, then come back by themselves. */
+    public long pausedUntil() { return sp.getLong("paused_until", 0); }
+    public void setPausedUntil(long v) { sp.edit().putLong("paused_until", v).putBoolean("enabled", true).apply(); }
+
+    /** True when no reminders will ring right now: turned off, or paused for a while. */
+    public boolean paused() { return !enabled() || pausedUntil() > System.currentTimeMillis(); }
 
     /** Minutes between check-ins. */
     public int interval() { return sp.getInt("interval", 15); }

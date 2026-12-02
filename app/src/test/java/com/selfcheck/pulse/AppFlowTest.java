@@ -72,7 +72,12 @@ public class AppFlowTest {
     }
 
     /** Bottom tabs: the tap target is the item that holds the label and its dot. */
-    private static void tab(View root, String label) { ((View) text(root, label).getParent()).performClick(); }
+    private static void tab(View root, String label) {
+        for (View v : all(root)) {
+            if (v.isClickable() && label.contentEquals(String.valueOf(v.getContentDescription()))) { v.performClick(); return; }
+        }
+        throw new AssertionError("no tab " + label);
+    }
 
     private static void idle() { shadowOf(Looper.getMainLooper()).idle(); }
 
@@ -85,11 +90,16 @@ public class AppFlowTest {
     @Test public void setupFlowThenTodayScreen() {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         View root = c.get().getWindow().getDecorView();
+        // Welcome
+        assertTrue(has(root, "Where did your last 15 minutes go?"));
+        assertTrue(has(root, "Answered two emails"));
+        text(root, "Set it up").performClick();
+        idle();
+        // Step 1: how often
         assertTrue(has(root, "How often should I check in?"));
+        assertTrue(has(root, "Step 1 of 3"));
         assertTrue(has(root, "15"));
-        assertTrue("default window starts 9 AM", has(root, "9:00"));
         assertTrue(has(root, "Every 15 min you'll write what you did"));
-        // + raises the interval by 5 and the summary follows
         View plus = null;
         for (View v : all(root)) if ("More time".contentEquals(String.valueOf(v.getContentDescription()))) plus = v;
         assertNotNull(plus);
@@ -98,28 +108,52 @@ public class AppFlowTest {
         assertTrue(has(root, "Every 20 min"));
         text(root, "15").performClick();
         assertEquals(15, new Prefs(app).interval());
-
         text(root, "Next").performClick();
         idle();
+        // Step 2: when
+        assertTrue(has(root, "When should I ask?"));
+        assertTrue("default window starts 9 AM", has(root, "9:00"));
+        // Back goes one step back, Next comes forward again
+        text(root, "‹  Back").performClick();
+        idle();
+        assertTrue(has(root, "How often should I check in?"));
+        text(root, "Next").performClick();
+        idle();
+        text(root, "Next").performClick();
+        idle();
+        // Step 3: permissions
         assertTrue(has(root, "Let it reach you"));
         assertTrue(has(root, "Notifications"));
         assertTrue(has(root, "Display over other apps"));
-        text(root, "Start").performClick();
+        assertFalse(new Prefs(app).setupDone());
+        text(root, "Turn it on").performClick();
         idle();
         Prefs p = new Prefs(app);
         assertTrue(p.setupDone());
-        assertTrue(has(root, "Next check-in"));
+        assertTrue(has(root, "You're set"));
+        assertTrue(has(root, "First buzz"));
+        text(root, "Go to Today").performClick();
+        idle();
+        assertTrue(has(root, "Next check-in in"));
         assertTrue(has(root, "Log what I just did"));
+        assertTrue(has(root, "Pause"));
         AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
         ShadowAlarmManager.ScheduledAlarm alarm = shadowOf(am).peekNextScheduledAlarm();
         assertNotNull("an alarm is set", alarm);
         assertEquals(p.nextAt(), alarm.getTriggerAtMs());
         assertTrue(alarm.getTriggerAtMs() > System.currentTimeMillis());
 
-        // Other tabs render
+        // Nav labels sit in the middle of their tab, not against the screen edge
+        View todayTab = null;
+        for (View v : all(root)) if ("Today".contentEquals(String.valueOf(v.getContentDescription()))) todayTab = v;
+        assertNotNull(todayTab);
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, ((ViewGroup) todayTab).getChildAt(0).getLayoutParams().width);
+
+        // Other tabs render, each with the same Pause control
         tab(root, "History");
         idle();
         assertTrue(has(root, "average this week"));
+        assertTrue(has(root, "Pause"));
         text(root, "Month").performClick();
         idle();
         assertTrue(has(root, "average, last 30 days"));
@@ -129,10 +163,78 @@ public class AppFlowTest {
         assertTrue(has(root, "15 min"));
         assertTrue(has(root, "Vibrate, 2 s"));
         assertTrue(has(root, "Send a test check-in now"));
-        assertTrue(has(root, "Pause reminders"));
-        text(root, "Pause reminders").performClick();
+        assertTrue(has(root, "On, every 15 min"));
+        // Pause from Settings, until resumed
+        text(root, "Pause").performClick();
+        idle();
+        android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(sheet);
+        ((View) text(sheet.getWindow().getDecorView(), "Until I resume").getParent()).performClick();
         idle();
         assertFalse(new Prefs(app).enabled());
+        assertTrue(has(root, "Paused until you resume"));
+        assertTrue(has(root, "Resume"));
+        // Today shows the paused card with a clear way back
+        tab(root, "Today");
+        idle();
+        assertTrue(has(root, "Reminders are off"));
+        text(root, "Resume now").performClick();
+        idle();
+        assertTrue(new Prefs(app).enabled());
+        assertTrue(has(root, "Next check-in in"));
+    }
+
+    @Test public void pauseForAnHourSkipsRingsThenComesBack() {
+        finishSetup();
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        View root = c.get().getWindow().getDecorView();
+        text(root, "Pause").performClick();
+        idle();
+        android.app.Dialog sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        ((View) text(sheet.getWindow().getDecorView(), "For 1 hour").getParent()).performClick();
+        idle();
+        Prefs p = new Prefs(app);
+        assertTrue(p.enabled());
+        assertTrue(p.paused());
+        long until = p.pausedUntil();
+        assertTrue(until > System.currentTimeMillis() + 59 * 60000L);
+        assertTrue(has(root, "Back "));
+        assertTrue(has(root, "Resume now"));
+        // The next alarm is after the pause ends (or none if the day's window is over)
+        assertTrue(p.nextAt() < 0 || p.nextAt() >= until);
+        // A ring that still arrives during the pause asks nothing
+        app.sendBroadcast(new Intent(app, AlarmReceiver.class).setAction(Alarms.ACTION_RING).putExtra(Alarms.EXTRA_SLOT, System.currentTimeMillis()));
+        idle();
+        assertEquals(null, Db.get(app).latestPending());
+        // Resume from the pill
+        text(root, "Resume").performClick();
+        idle();
+        assertFalse(new Prefs(app).paused());
+        assertEquals(0, new Prefs(app).pausedUntil());
+    }
+
+    @Test public void oneRowPerBlock() {
+        finishSetup();
+        long slot = System.currentTimeMillis();
+        app.sendBroadcast(new Intent(app, AlarmReceiver.class).setAction(Alarms.ACTION_RING).putExtra(Alarms.EXTRA_SLOT, slot));
+        idle();
+        // The same block rings again (or a test lands on it): still one row, still waiting
+        app.sendBroadcast(new Intent(app, AlarmReceiver.class).setAction(Alarms.ACTION_RING).putExtra(Alarms.EXTRA_SLOT, slot));
+        idle();
+        List<Db.Entry> list = Db.get(app).all();
+        assertEquals(1, list.size());
+        assertEquals(Db.PENDING, list.get(0).status);
+
+        // Old duplicates from the earlier version are cleaned up when the app opens
+        Db db = Db.get(app);
+        long b = slot - 3 * 3600000L;
+        long a1 = db.insertPending(b + 15 * 60000L, b);
+        db.setStatus(a1, Db.MISSED);
+        db.insertPending(b + 16 * 60000L, b);
+        assertEquals(3, db.all().size());
+        ActivityController<MainActivity> m = Robolectric.buildActivity(MainActivity.class).setup();
+        assertEquals(2, db.all().size());
+        assertNotNull(m.get());
     }
 
     @Test public void ringCreatesPendingCheckInNotificationAndNextAlarm() {
@@ -206,7 +308,8 @@ public class AppFlowTest {
         ActivityController<MainActivity> m = Robolectric.buildActivity(MainActivity.class).setup();
         View mr = m.get().getWindow().getDecorView();
         assertTrue(has(mr, "Finished the API tests"));
-        assertTrue(has(mr, "Avg 4.0"));
+        assertTrue(has(mr, "4.0"));
+        assertTrue(has(mr, "avg rating"));
         assertTrue(has(mr, "1 of "));
     }
 
@@ -290,6 +393,9 @@ public class AppFlowTest {
         AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
         assertEquals(null, shadowOf(am).peekNextScheduledAlarm());
         ActivityController<MainActivity> m = Robolectric.buildActivity(MainActivity.class).setup();
-        assertTrue(has(m.get().getWindow().getDecorView(), "Paused"));
+        View root = m.get().getWindow().getDecorView();
+        assertTrue(has(root, "Paused"));
+        assertTrue(has(root, "Reminders are off"));
+        assertTrue(has(root, "Resume now"));
     }
 }

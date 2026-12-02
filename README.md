@@ -9,18 +9,25 @@ You write one honest line. Stars for how well it went are optional. Every answer
 so at the end of the day you can see exactly where your time went.
 
 ## What it does
-- **Setup in one screen**: how often (− / + or 15, 30, 45, 60 min, or any number from 1 to 240), active hours,
-  active days. A second screen asks for the phone permissions it needs. Everything can be changed later.
+- **First-run setup**: a welcome screen with a live example, then three short steps (how often: − / + or 15, 30, 45,
+  60 min, or any number from 1 to 240; active hours and days; phone permissions) and a "You're set" screen that says
+  when the first buzz comes, with a button to try one right away. Everything can be changed later.
 - **Buzzes at the end of each block**: with a 9:00 start and 15 min, the first buzz is at 9:15 and asks about 9:00 to 9:15.
 - **Check-in screen** (dark, full screen, also over the lock screen): a big note box, quick answers
   (*Same as before*, *Break*, *Wasted it*), optional 1 to 5 stars, **Save** and **Skip this one**.
   With "Display over other apps" it pops up on top of whatever you're using.
-- **Today**: countdown to the next check-in, on / paused, a bar for each slot of the day (done, missed, waiting),
-  your average, "Log what I just did", and the day's notes.
+- **Pause and resume, the same on every screen**: a *Pause* button at the top right of Today, History and Settings
+  opens a sheet (30 minutes, 1 hour, 2 hours, until tomorrow, until I resume). While paused it turns into a black
+  *Resume* button, and Today shows a "Paused" card with *Resume now*. A timed pause starts again by itself.
+- **Today**: countdown to the next check-in (shrinks to fit any phone width), a bar for each slot of the day,
+  written / missed / average tiles, "Log what I just did", and the day's notes.
 - **History**: week or month, average and how many you wrote, a bar per day, and each day's notes. Export as CSV.
 - **Settings**: schedule, buzz (vibrate / sound, 1 to 5 seconds), pop-up on or off, phone access, test check-in,
-  export, delete all, pause.
+  export, delete all.
 - An unanswered check-in becomes "Missed" when the next one rings; you can still write it late.
+  Each time block has one row only: a second ring or a test for the same block reuses it.
+- Light motion: pages slide in, cards rise in, the waiting dot breathes, buttons press in. All of it turns off
+  when the phone's "Remove animations" setting is on.
 - Survives reboots, app updates, time and time-zone changes. Uses exact alarm-clock alarms so Doze doesn't delay it.
 - No internet permission, no account. Everything stays in a local SQLite database.
 
@@ -44,7 +51,7 @@ and downloads one from Maven Central if `tools/android-all-14.jar` is missing. I
 it makes a new debug key; a build signed with a different key can't install over an existing one, so keep your key.
 The app is plain Java on the Android framework (no AndroidX), min Android 8.0 (API 26), target Android 14 (API 34).
 
-`./run-tests.sh` runs 11 scheduling unit tests and 9 Robolectric tests that drive the real screens and receivers on
+`./run-tests.sh` runs 11 scheduling unit tests and 11 Robolectric tests that drive the real screens and receivers on
 a simulated Android 14 phone. `app/src/test/stubs` holds tiny test-only stand-ins for androidx.test:monitor.
 
 The Gradle files are there so the project opens in Android Studio; they were not used to build this APK.

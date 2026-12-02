@@ -25,6 +25,8 @@ public final class Alarms {
         if (old != null) { am.cancel(old); old.cancel(); }
         if (!p.enabled() || !p.setupDone()) { p.setNextAt(-1); return; }
 
+        // A timed pause skips every slot before it ends.
+        if (p.pausedUntil() > after) after = p.pausedUntil() - 1;
         long next = Schedule.nextSlot(after, p.startMin(), p.endMin(), p.interval(), p.daysMask(), TimeZone.getDefault());
         p.setNextAt(next);
         if (next < 0) return;

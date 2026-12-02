@@ -105,13 +105,19 @@ public class CheckInActivity extends Activity {
     private String todaySummary() {
         long sod = Fmt.startOfDay(System.currentTimeMillis());
         Stats.Day d = Stats.day(Db.get(this).range(sod, Fmt.addDays(sod, 1)));
-        if (d.done == 0) return "First one today.";
-        return d.done + " written today" + (d.missed > 0 ? ", " + d.missed + " missed" : "");
+        String s = d.done == 0 ? "First one today." : d.done + " written today" + (d.missed > 0 ? ", " + d.missed + " missed" : "");
+        Prefs p = new Prefs(this);
+        if (p.paused()) s += " Reminders are paused.";
+        return s;
     }
 
     private void submit(int rating, String remark) {
         Db db = Db.get(this);
-        if (entry.id <= 0) entry.id = db.insertPending(entry.slot, entry.blockStart);
+        if (entry.id <= 0) {
+            // Writing for a block that already has a missed or waiting row fills that row in.
+            Db.Entry ex = db.byBlock(entry.blockStart);
+            entry.id = ex != null && ex.status != Db.DONE ? ex.id : db.insertPending(entry.slot, entry.blockStart);
+        }
         db.answer(entry.id, rating, remark);
         Notifier.cancel(this);
         Overlay.dismiss();

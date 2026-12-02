@@ -3,6 +3,7 @@ package com.selfcheck.pulse;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.text.TextUtils;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
@@ -53,6 +54,51 @@ public final class Db extends SQLiteOpenHelper {
         v.put("block_start", blockStart);
         v.put("status", PENDING);
         return getWritableDatabase().insert("entries", null, v);
+    }
+
+    /**
+     * Opens the check-in for a block. Other unanswered prompts become missed. If this block already
+     * has a row, that row is reused (waiting again unless already answered) instead of adding a second one.
+     */
+    public Entry openBlock(long slot, long blockStart) {
+        Entry ex = byBlock(blockStart);
+        ContentValues m = new ContentValues();
+        m.put("status", MISSED);
+        getWritableDatabase().update("entries", m, "status=? AND _id<>?",
+                new String[]{String.valueOf(PENDING), String.valueOf(ex == null ? -1 : ex.id)});
+        if (ex == null) return find(insertPending(slot, blockStart));
+        if (ex.status == PENDING || ex.status == MISSED) {
+            ContentValues v = new ContentValues();
+            v.put("status", PENDING);
+            v.put("slot", Math.max(slot, ex.slot));
+            getWritableDatabase().update("entries", v, "_id=?", new String[]{String.valueOf(ex.id)});
+            return find(ex.id);
+        }
+        return ex;
+    }
+
+    /** The row for the block starting within a minute of {@code blockStart}, preferring an answered one. */
+    public Entry byBlock(long blockStart) {
+        List<Entry> l = query("block_start>? AND block_start<?",
+                new String[]{String.valueOf(blockStart - 60000), String.valueOf(blockStart + 60000)}, "status=1 DESC, _id DESC");
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /** Removes unanswered duplicates left by older versions: one row per block, the best one kept. */
+    public int dedupe() {
+        int removed = 0;
+        List<Entry> list = query(null, null, "block_start ASC, status=1 DESC, status=3 DESC, status=0 DESC, _id DESC");
+        Entry keep = null;
+        for (Entry e : list) {
+            if (keep != null && Math.abs(e.blockStart - keep.blockStart) < 60000
+                    && e.status != DONE && TextUtils.isEmpty(e.remark)) {
+                delete(e.id);
+                removed++;
+                continue;
+            }
+            keep = e;
+        }
+        return removed;
     }
 
     /** Every unanswered prompt becomes missed (called when the next prompt rings). */
