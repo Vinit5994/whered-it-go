@@ -54,6 +54,32 @@ public class Shots {
         out.close();
     }
 
+    /** Draws a view (a dialog's window, or a whole scrolling page) at its full height. */
+    static void saveView(View v, int w, String name) throws Exception {
+        shadowOf(Looper.getMainLooper()).idle();
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int h = Math.max(1, v.getMeasuredHeight());
+        v.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        b.eraseColor(0xFFF4F3EF);
+        v.draw(new Canvas(b));
+        new java.io.File(dir).mkdirs();
+        FileOutputStream out = new FileOutputStream(dir + "/" + name + ".png");
+        b.compress(Bitmap.CompressFormat.PNG, 100, out);
+        out.close();
+    }
+
+    /** The scrolling page's content, full length. */
+    static void saveScroll(Activity a, String name) throws Exception {
+        for (View v : all(a.getWindow().getDecorView())) {
+            if (v instanceof android.widget.ScrollView && v.isShown()) {
+                View child = ((android.widget.ScrollView) v).getChildAt(0);
+                saveView(child, v.getWidth(), name);
+                return;
+            }
+        }
+    }
+
     static List<View> all(View v) {
         List<View> out = new ArrayList<>();
         out.add(v);
@@ -86,6 +112,24 @@ public class Shots {
         save(a, "04-access");
         click(a, "Turn it on");
         save(a, "05-ready");
+        click(a, "Go to Today");
+        save(a, "06-today-first");
+    }
+
+    @Test public void checkInAndPause() throws Exception {
+        seed();
+        Db.Entry e = Db.get(app).latestPending();
+        Activity ci = Robolectric.buildActivity(CheckInActivity.class, CheckInActivity.intent(app, e.id)).setup().get();
+        save(ci, "30-checkin");
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        click(a, "Pause");
+        android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        saveView(d.getWindow().getDecorView(), a.getWindow().getDecorView().getWidth(), "31-pause-sheet");
+        d.dismiss();
+        tab(a, "Settings");
+        saveScroll(a, "32-settings-full");
+        tab(a, "History");
+        saveScroll(a, "33-history-full");
     }
 
     private void seed() {

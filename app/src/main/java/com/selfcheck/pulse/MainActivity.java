@@ -210,7 +210,9 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { onBackPressed(); }
         });
         top.addView(back);
-        top.addView(new View(this), Ui.weight(1));
+        // A bare spacer must have a fixed height: with wrap_content it grows to the whole screen and
+        // pushes the step below the fold (the blank Step 1 seen on a real phone).
+        top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         top.addView(Ui.text(this, "Step " + step + " of " + SETUP_STEPS, 13, Ui.MUTED, Ui.MEDIUM));
         col.addView(top, Ui.lp(-1, -2));
         gap(col, 8);
@@ -763,7 +765,7 @@ public class MainActivity extends Activity {
 
         float[] values = new float[days];
         String[] labels = new String[days];
-        SimpleDateFormat letter = new SimpleDateFormat("EEEEE", Locale.getDefault());
+        SimpleDateFormat letter = new SimpleDateFormat("EEE", Locale.getDefault());
         SimpleDateFormat dayNum = new SimpleDateFormat("d", Locale.getDefault());
         List<Long> dayStarts = new ArrayList<>();
         List<Stats.Day> dayStats = new ArrayList<>();

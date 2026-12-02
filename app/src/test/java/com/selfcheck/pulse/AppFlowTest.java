@@ -79,6 +79,16 @@ public class AppFlowTest {
         throw new AssertionError("no tab " + label);
     }
 
+    /** Lays the window out at the phone's real size and says where a view's top and bottom land. */
+    private static int[] place(View root, View v) {
+        int w = root.getResources().getDisplayMetrics().widthPixels, h = root.getResources().getDisplayMetrics().heightPixels;
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, w, h);
+        int[] xy = new int[2];
+        v.getLocationInWindow(xy);
+        return new int[]{xy[1], xy[1] + v.getHeight(), h};
+    }
+
     private static void idle() { shadowOf(Looper.getMainLooper()).idle(); }
 
     private void finishSetup() {
@@ -87,7 +97,7 @@ public class AppFlowTest {
         p.setEnabled(true);
     }
 
-    @Test public void setupFlowThenTodayScreen() {
+    @Test @Config(qualifiers = "w393dp-h852dp-xxhdpi") public void setupFlowThenTodayScreen() {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         View root = c.get().getWindow().getDecorView();
         // Welcome
@@ -98,6 +108,11 @@ public class AppFlowTest {
         // Step 1: how often
         assertTrue(has(root, "How often should I check in?"));
         assertTrue(has(root, "Step 1 of 3"));
+        // The step is laid out on screen: title near the top, Next button reachable (a real phone once showed it blank)
+        int[] title = place(root, text(root, "How often should I check in?"));
+        assertTrue("title near the top, was at " + title[0], title[0] < title[2] / 3);
+        int[] next = place(root, text(root, "Next"));
+        assertTrue("Next on screen: " + next[0] + "-" + next[1] + " of " + next[2], next[1] <= next[2] && next[0] > title[1]);
         assertTrue(has(root, "15"));
         assertTrue(has(root, "Every 15 min you'll write what you did"));
         View plus = null;

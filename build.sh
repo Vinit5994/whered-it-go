@@ -10,8 +10,8 @@ SRC="$ROOT/app/src/main"
 OUT="$ROOT/build"
 ANDROID_JAR="${ANDROID_JAR:-$ROOT/tools/android-all-14.jar}"
 PKG=com.selfcheck.pulse
-VERSION_CODE=3
-VERSION_NAME=2.1
+VERSION_CODE=4
+VERSION_NAME=2.2
 DX="$(command -v dalvik-exchange || command -v dx)"
 if [ ! -f "$ANDROID_JAR" ]; then
   mkdir -p "$(dirname "$ANDROID_JAR")"

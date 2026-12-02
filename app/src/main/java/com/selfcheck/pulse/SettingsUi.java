@@ -399,6 +399,8 @@ public final class SettingsUi {
         int[][] states = {{android.R.attr.state_checked}, {}};
         sw.setThumbTintList(new ColorStateList(states, new int[]{0xFFFFFFFF, 0xFFFFFFFF}));
         sw.setTrackTintList(new ColorStateList(states, new int[]{Ui.INK, Ui.MID}));
+        // SRC replaces the theme's see-through track, so "on" reads as solid black and "off" as grey.
+        sw.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC);
         sw.setOnCheckedChangeListener(l);
         row.addView(sw);
         return row;
