@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Counts Reels and Shorts. Only Instagram and YouTube are watched, and only scrolls and screen changes. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeViewScrolled|typeWindowStateChanged"
+    android:packageNames="com.instagram.android,com.google.android.youtube"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="80"
+    android:description="@string/scroll_watch_desc"
+    android:summary="@string/scroll_watch_summary"
+    android:settingsActivity="com.selfcheck.pulse.MainActivity" />

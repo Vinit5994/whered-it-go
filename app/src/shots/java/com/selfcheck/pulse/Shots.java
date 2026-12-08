@@ -171,4 +171,37 @@ public class Shots {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         save(a, "20-small-today");
     }
+
+    @Test public void reelCounter() throws Exception {
+        seed();
+        app.getSharedPreferences("scroll_counts", 0).edit().clear().commit();
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        saveScroll(a, "40-today-counter-off");
+        ScrollUi.howTo(a);
+        android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        saveView(d.getWindow().getDecorView(), a.getResources().getDisplayMetrics().widthPixels, "41-turn-on-sheet");
+        d.dismiss();
+
+        android.provider.Settings.Secure.putString(app.getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                new android.content.ComponentName(app, ScrollWatch.class).flattenToString());
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 37; i++) ScrollCount.add(app, ScrollCount.REEL, now);
+        for (int i = 0; i < 12; i++) ScrollCount.add(app, ScrollCount.SHORT, now);
+        a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        saveScroll(a, "42-today-counter-on");
+        tab(a, "Settings");
+        saveScroll(a, "43-settings-counter");
+
+        // The card shown at the top of Instagram, drawn on a grey stand-in for the app behind it
+        android.widget.FrameLayout bg = new android.widget.FrameLayout(a);
+        bg.setBackgroundColor(0xFF2B2B2B);
+        bg.setPadding(0, Ui.dp(a, 44), 0, Ui.dp(a, 24));
+        bg.addView(ScrollWatch.card(a, 37, 12));
+        saveView(bg, a.getResources().getDisplayMetrics().widthPixels, "44-instagram-card");
+        android.widget.FrameLayout bg2 = new android.widget.FrameLayout(a);
+        bg2.setBackgroundColor(0xFF2B2B2B);
+        bg2.setPadding(0, Ui.dp(a, 44), 0, Ui.dp(a, 24));
+        bg2.addView(ScrollWatch.card(a, 0, 0));
+        saveView(bg2, a.getResources().getDisplayMetrics().widthPixels, "45-instagram-card-zero");
+    }
 }

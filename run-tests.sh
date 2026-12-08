@@ -19,4 +19,4 @@ CFG
 javac -nowarn -encoding UTF-8 --release 8 -classpath "$ANDROID_JAR:$LIBS" -d "$OUT/classes" \
   $(find "$ROOT/app/src/main/java" "$ROOT/build/gen" "$ROOT/app/src/test/java" "$ROOT/app/src/test/stubs" -name '*.java') 2>&1 | grep -v -E 'JAVA_TOOL_OPTIONS|warning|^Note:' || true
 java -Drobolectric.offline=true -Drobolectric.dependency.dir="$ROBO_JARS" -Drobolectric.logging=stderr \
-  -cp "$OUT/classes:$OUT/res:$LIBS$ANDROID_JAR" org.junit.runner.JUnitCore com.selfcheck.pulse.ScheduleTest com.selfcheck.pulse.AppFlowTest
+  -cp "$OUT/classes:$OUT/res:$LIBS$ANDROID_JAR" org.junit.runner.JUnitCore com.selfcheck.pulse.ScheduleTest com.selfcheck.pulse.AppFlowTest com.selfcheck.pulse.ScrollCountTest

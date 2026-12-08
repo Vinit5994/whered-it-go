@@ -526,6 +526,11 @@ public class MainActivity extends Activity {
         });
         col.addView(log, Ui.lp(-1, -2));
         anim.add(log);
+        gap(col, 16);
+
+        View scroll = ScrollUi.todayCard(this);
+        col.addView(scroll, Ui.lp(-1, -2));
+        anim.add(scroll);
         gap(col, 24);
 
         List<Db.Entry> rows = new ArrayList<>();
@@ -881,6 +886,10 @@ public class MainActivity extends Activity {
         col.addView(label("Alert"));
         gap(col, 8);
         col.addView(settingsUi.alertGroup(), Ui.lp(-1, -2));
+        gap(col, 24);
+        col.addView(label("Reels and Shorts"));
+        gap(col, 8);
+        col.addView(ScrollUi.settingsGroup(this, settingsUi), Ui.lp(-1, -2));
         gap(col, 24);
         col.addView(label("Phone access"));
         gap(col, 8);
