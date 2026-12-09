@@ -12,7 +12,7 @@ import android.graphics.drawable.Drawable;
 
 /**
  * Simple marks for the four apps the Scroll part counts, drawn in code so each is easy to spot:
- * a camera on a warm gradient (Instagram), a play button (YouTube), a ghost on yellow (Snapchat)
+ * a camera on a warm gradient (Instagram), a play button (YouTube), a bold S on yellow (Snapchat)
  * and a P on red (Pinterest). Drawn on a 100 x 100 grid and scaled to the bounds.
  */
 public final class AppLogo extends Drawable {
@@ -71,35 +71,15 @@ public final class AppLogo extends Drawable {
     }
 
     private void snapchat(Canvas c) {
+        // Snapchat's yellow with a bold S of our own, so the colour does the work.
         p.setColor(0xFFFFFC00);
         c.drawRoundRect(r, 28, 28, p);
-        path.reset();
-        path.moveTo(50, 20);
-        path.cubicTo(64, 20, 70, 30, 69.5f, 42);
-        path.lineTo(69.5f, 45);
-        path.cubicTo(72.5f, 43.5f, 77, 44.5f, 76, 48);
-        path.cubicTo(75, 51, 70, 51.5f, 69.5f, 53.5f);
-        path.cubicTo(70.5f, 59.5f, 76, 65, 81, 67);
-        path.cubicTo(80, 70, 75.5f, 71, 72.5f, 71.5f);
-        path.cubicTo(71, 74.5f, 68, 76.5f, 63, 75.5f);
-        path.cubicTo(58, 75.5f, 55, 79.5f, 50, 79.5f);
-        path.cubicTo(45, 79.5f, 42, 75.5f, 37, 75.5f);
-        path.cubicTo(32, 76.5f, 29, 74.5f, 27.5f, 71.5f);
-        path.cubicTo(24.5f, 71, 20, 70, 19, 67);
-        path.cubicTo(24, 65, 29.5f, 59.5f, 30.5f, 53.5f);
-        path.cubicTo(30, 51.5f, 25, 51, 24, 48);
-        path.cubicTo(23, 44.5f, 27.5f, 43.5f, 30.5f, 45);
-        path.lineTo(30.5f, 42);
-        path.cubicTo(30, 30, 36, 20, 50, 20);
-        path.close();
-        p.setColor(0xFFFFFFFF);
-        c.drawPath(path, p);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(4.5f);
-        p.setStrokeJoin(Paint.Join.ROUND);
         p.setColor(0xFF111111);
-        c.drawPath(path, p);
-        p.setStyle(Paint.Style.FILL);
+        p.setTypeface(Ui.BOLD);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTextSize(62);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        c.drawText("S", 50, 50 - (fm.ascent + fm.descent) / 2, p);
     }
 
     private void pinterest(Canvas c) {
