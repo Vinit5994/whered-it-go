@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Where\'d It Go?</string>
-    <string name="scroll_watch_label">Where\'d It Go? reel counter</string>
-    <string name="scroll_watch_summary">Counts the Reels and Shorts you scroll</string>
-    <string name="scroll_watch_desc">Counts how many Instagram Reels and YouTube Shorts you scroll each day, and shows the count for a few seconds when you open Instagram. It only watches Instagram and YouTube, only notices when the Reels or Shorts screen scrolls, and never reads what you watch, type or see. The count stays on this phone.</string>
+    <string name="scroll_watch_label">Where\'d It Go? scroll counter</string>
+    <string name="scroll_watch_summary">Counts the reels, posts, stories, Shorts and pins you scroll</string>
+    <string name="scroll_watch_desc">Counts how many reels, posts and stories (Instagram), Shorts (YouTube), Spotlight videos and stories (Snapchat) and pins (Pinterest) you scroll each day, and shows the count for a few seconds when you open one of those apps. It only watches those four apps, only notices when a feed moves to the next item, and never reads what you watch, type or see. The count stays on this phone.</string>
 </resources>

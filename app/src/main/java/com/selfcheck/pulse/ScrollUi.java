@@ -2,11 +2,13 @@ package com.selfcheck.pulse;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -15,96 +17,364 @@ import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** The Reels and Shorts count on Today and in Settings, and the steps to switch the counter on. */
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/** Everything the Scroll part shows: its tab, its settings, its setup steps and the turn-on sheet. */
 public final class ScrollUi {
     private ScrollUi() {}
 
-    /** Today: today's counts, or an invitation to switch the counter on. */
-    static View todayCard(final Activity a) {
+    // ---------------- Scroll tab ----------------
+
+    /** Fills the Scroll tab below its title: today's total, each app, and the last 7 days. */
+    static void body(final Activity a, LinearLayout col, List<View> anim, final Runnable setUp, final Runnable openSettings) {
         long now = System.currentTimeMillis();
-        LinearLayout card = Ui.vbox(a);
-        card.setBackground(Ui.round(Ui.SURFACE, Ui.dp(a, 20)));
-        int pd = Ui.dp(a, 18);
-        card.setPadding(pd, Ui.dp(a, 16), pd, Ui.dp(a, 16));
-        if (ScrollCount.serviceOn(a)) {
-            card.addView(Ui.label(a, "Scrolled today", Ui.MUTED));
-            card.addView(Ui.space(a, 8));
-            LinearLayout row = Ui.hbox(a);
-            row.addView(count(a, ScrollCount.reels(a, now), "Instagram Reels"), Ui.weight(1));
-            row.addView(count(a, ScrollCount.shorts(a, now), "YouTube Shorts"), Ui.weight(1));
-            card.addView(row, Ui.lp(-1, -2));
-            card.setContentDescription("Scrolled today: " + ScrollCount.reelsText(ScrollCount.reels(a, now))
-                    + ", " + ScrollCount.shortsText(ScrollCount.shorts(a, now)));
-        } else {
-            card.addView(Ui.text(a, "Count your Reels and Shorts", 17, Ui.INK, Ui.MEDIUM));
-            TextView sub = Ui.text(a, "See how many you scroll each day, with a quick count when you open Instagram.", 14, Ui.SUB, Ui.REGULAR);
-            sub.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 14));
-            card.addView(sub);
-            TextView on = Ui.softButton(a, "Turn it on");
-            on.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { howTo(a); }
-            });
-            card.addView(on, Ui.lp(-1, -2));
+        if (!ScrollCount.tracking(a) || !ScrollCount.serviceOn(a)) {
+            View card = offCard(a, ScrollCount.tracking(a), setUp);
+            col.addView(card, Ui.lp(-1, -2));
+            anim.add(card);
+            return;
         }
+
+        // Today's total, against yesterday
+        int today = ScrollCount.total(a, now);
+        int yesterday = ScrollCount.total(a, Fmt.addDays(Fmt.startOfDay(now), -1));
+        LinearLayout hero = Ui.vbox(a);
+        hero.addView(Ui.label(a, "Scrolled today", Ui.MUTED));
+        hero.addView(Ui.space(a, 4));
+        TextView big = Ui.title(a, String.valueOf(today), 96, Ui.INK);
+        big.setLetterSpacing(-0.05f);
+        big.setIncludeFontPadding(false);
+        big.setMaxLines(1);
+        hero.addView(big);
+        hero.addView(Ui.space(a, 6));
+        String vs;
+        if (yesterday == 0 && today == 0) vs = "Nothing yet. Open an app and it starts counting.";
+        else if (yesterday == 0) vs = "Reels, posts, stories, Shorts and pins together";
+        else if (today < yesterday) vs = (yesterday - today) + " fewer than yesterday so far";
+        else if (today > yesterday) vs = (today - yesterday) + " more than all of yesterday";
+        else vs = "Same as all of yesterday";
+        hero.addView(Ui.text(a, vs, 16, Ui.SUB, Ui.REGULAR));
+        hero.setContentDescription("Scrolled today: " + today + ". " + vs);
+        col.addView(hero, Ui.lp(-1, -2));
+        anim.add(hero);
+        col.addView(Ui.space(a, 24));
+
+        // One row per app
+        LinearLayout apps = Ui.group(a);
+        boolean first = true;
+        for (ScrollCount.App app : ScrollCount.APPS) {
+            if (!ScrollCount.appOn(a, app.pkg)) continue;
+            if (!first) apps.addView(Ui.divider(a, Ui.LINE_SOFT));
+            first = false;
+            apps.addView(appRow(a, app, now));
+        }
+        if (first) apps.addView(Ui.text(a, "No apps picked. Choose some in Settings.", 15, Ui.MUTED, Ui.REGULAR));
+        col.addView(apps, Ui.lp(-1, -2));
+        anim.add(apps);
+        col.addView(Ui.space(a, 28));
+
+        // Last 7 days
+        LinearLayout week = Ui.vbox(a);
+        LinearLayout wh = Ui.hbox(a);
+        wh.addView(Ui.label(a, "Last 7 days", Ui.MUTED), Ui.weight(1));
+        float[] values = new float[7];
+        String[] labels = new String[7];
+        SimpleDateFormat letter = new SimpleDateFormat("EEE", Locale.getDefault());
+        long sod = Fmt.startOfDay(now);
+        int sum = 0, days = 0;
+        float max = 1;
+        for (int i = 0; i < 7; i++) {
+            long ds = Fmt.startOfDay(Fmt.addDays(sod, i - 6));
+            int n = ScrollCount.total(a, ds);
+            values[i] = n == 0 ? -1 : n;
+            labels[i] = letter.format(new Date(ds));
+            max = Math.max(max, n);
+            if (n > 0) { sum += n; days++; }
+        }
+        if (days > 0) wh.addView(Ui.text(a, "About " + Math.round(sum / (float) days) + " a day", 13, Ui.MUTED, Ui.MEDIUM));
+        week.addView(wh, Ui.lp(-1, -2));
+        week.addView(Ui.space(a, 8));
+        BarChartView chart = new BarChartView(a);
+        chart.setScale(max * 1.18f, true, Ui.SCROLL);
+        chart.setData(values, labels, 6);
+        chart.setContentDescription("Scrolled per day, last 7 days");
+        week.addView(chart, Ui.lp(-1, -2));
+        col.addView(week, Ui.lp(-1, -2));
+        anim.add(week);
+
+        col.addView(Ui.grow(a));
+        col.addView(Ui.space(a, 16));
+        TextView more = Ui.linkButton(a, "Apps and the pop-up count", Ui.INK);
+        more.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openSettings.run(); }
+        });
+        col.addView(more);
+        TextView note = Ui.text(a, "Counts are close, not exact, and stay on this phone.", 13, Ui.MUTED, Ui.REGULAR);
+        col.addView(note);
+    }
+
+    private static View appRow(Activity a, ScrollCount.App app, long now) {
+        LinearLayout row = Ui.hbox(a);
+        row.setMinimumHeight(Ui.dp(a, 68));
+        row.setPadding(0, Ui.dp(a, 12), 0, Ui.dp(a, 12));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.dp(a, 36), Ui.dp(a, 36));
+        bl.rightMargin = Ui.dp(a, 14);
+        row.addView(badge(a, app, 36), bl);
+        LinearLayout texts = Ui.vbox(a);
+        texts.addView(Ui.text(a, app.name, 16, Ui.INK, Ui.MEDIUM));
+        TextView d = Ui.text(a, ScrollCount.breakdown(a, app, now), 13, Ui.MUTED, Ui.REGULAR);
+        d.setMaxLines(2);
+        d.setEllipsize(TextUtils.TruncateAt.END);
+        texts.addView(d);
+        row.addView(texts, Ui.weight(1));
+        int n = ScrollCount.appTotal(a, app, now);
+        TextView num = Ui.title(a, String.valueOf(n), 24, n > 0 ? Ui.INK : Ui.MID);
+        num.setPadding(Ui.dp(a, 10), 0, 0, 0);
+        row.addView(num);
+        row.setContentDescription(app.name + ": " + n + ". " + ScrollCount.breakdown(a, app, now));
+        return row;
+    }
+
+    /** A small rounded square with the app's first letter in its colour. */
+    static View badge(Context c, ScrollCount.App app, int sizeDp) {
+        TextView t = Ui.text(c, app.letter, sizeDp * 0.42f, app.letterColor, Ui.BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setBackground(Ui.round(app.color, Ui.dp(c, sizeDp * 0.3f)));
+        t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return t;
+    }
+
+    /** The four app badges in a row. */
+    static View badges(Context c, int sizeDp) {
+        LinearLayout row = Ui.hbox(c);
+        for (int i = 0; i < ScrollCount.APPS.length; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, sizeDp), Ui.dp(c, sizeDp));
+            if (i > 0) lp.leftMargin = Ui.dp(c, 8);
+            row.addView(badge(c, ScrollCount.APPS[i], sizeDp), lp);
+        }
+        return row;
+    }
+
+    /** Shown on the Scroll tab before it counts: either not chosen yet, or one step left. */
+    static View offCard(final Activity a, boolean chosen, final Runnable setUp) {
+        LinearLayout card = Ui.vbox(a);
+        card.setBackground(Ui.round(Ui.SURFACE, Ui.dp(a, 24)));
+        int pd = Ui.dp(a, 22);
+        card.setPadding(pd, pd, pd, pd);
+        card.addView(PartIcon.view(a, PartIcon.SCROLL, 48));
+        card.addView(Ui.space(a, 18));
+        card.addView(Ui.label(a, chosen ? "One step left" : "Not set up", Ui.SCROLL));
+        card.addView(Ui.space(a, 6));
+        card.addView(Ui.title(a, chosen ? "Turn on the counter" : "Count what you scroll", 28, Ui.INK));
+        TextView sub = Ui.text(a, chosen
+                ? "Android only lets an app notice scrolling through Accessibility. You switch it on once, in your phone's settings."
+                : "See how many reels, posts, stories, Shorts and pins you go through each day, with a quick count when you open one of these apps.",
+                15, Ui.SUB, Ui.REGULAR);
+        sub.setLineSpacing(0, 1.1f);
+        sub.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 18));
+        card.addView(sub);
+        card.addView(badges(a, 32));
+        card.addView(Ui.space(a, 22));
+        TextView on = Ui.colorButton(a, chosen ? "Turn it on" : "Set up Scroll", Ui.SCROLL);
+        on.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { setUp.run(); }
+        });
+        card.addView(on, Ui.lp(-1, -2));
         return card;
     }
 
-    private static View count(Activity a, int n, String what) {
-        LinearLayout c = Ui.vbox(a);
-        TextView v = Ui.title(a, String.valueOf(n), 34, Ui.INK);
-        v.setMaxLines(1);
-        c.addView(v);
-        c.addView(Ui.text(a, what, 13, Ui.SUB, Ui.REGULAR));
-        return c;
+    // ---------------- Setup steps ----------------
+
+    /** One switch per app, in the Scroll colour. */
+    static View appsGroup(final Activity a, SettingsUi s, final Runnable onChange) {
+        LinearLayout g = Ui.group(a);
+        for (int i = 0; i < ScrollCount.APPS.length; i++) {
+            final ScrollCount.App app = ScrollCount.APPS[i];
+            if (i > 0) g.addView(Ui.divider(a, Ui.LINE_SOFT));
+            LinearLayout row = Ui.hbox(a);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.dp(a, 32), Ui.dp(a, 32));
+            bl.rightMargin = Ui.dp(a, 14);
+            row.addView(badge(a, app, 32), bl);
+            row.addView(s.switchRow(app.name, app.what(), ScrollCount.appOn(a, app.pkg), new CompoundButton.OnCheckedChangeListener() {
+                @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                    ScrollCount.setAppOn(a, app.pkg, v);
+                    if (onChange != null) onChange.run();
+                }
+            }, Ui.SCROLL), Ui.weight(1));
+            g.addView(row, Ui.lp(-1, -2));
+        }
+        return g;
     }
 
-    /** Settings: status, the Instagram popup switch, and how the count works. */
-    static View settingsGroup(final Activity a, final SettingsUi s) {
-        LinearLayout g = Ui.group(a);
-        final boolean on = ScrollCount.serviceOn(a);
-        LinearLayout status = Ui.hbox(a);
-        status.setMinimumHeight(Ui.dp(a, 64));
-        LinearLayout texts = Ui.vbox(a);
-        texts.addView(Ui.text(a, "Reel counter", 16, Ui.INK, Ui.REGULAR));
-        long now = System.currentTimeMillis();
-        TextView d = Ui.text(a, on ? "Today: " + ScrollCount.reelsText(ScrollCount.reels(a, now)) + ", "
-                + ScrollCount.shortsText(ScrollCount.shorts(a, now)) : "Counts Instagram Reels and YouTube Shorts", 13, Ui.MUTED, Ui.REGULAR);
-        d.setPadding(0, Ui.dp(a, 2), Ui.dp(a, 10), 0);
-        texts.addView(d);
-        status.addView(texts, Ui.weight(1));
-        if (on) {
-            status.addView(Ui.text(a, "On", 15, Ui.GREEN, Ui.MEDIUM));
-        } else {
-            TextView b = Ui.text(a, "Turn on", 15, 0xFFFFFFFF, Ui.MEDIUM);
-            b.setGravity(Gravity.CENTER);
-            b.setMinHeight(Ui.dp(a, 40));
-            b.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
-            b.setBackground(Ui.ripple(Ui.round(Ui.INK, Ui.dp(a, 999)), Ui.dp(a, 999), 0x33FFFFFF));
-            b.setClickable(true);
-            b.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { howTo(a); }
-            });
-            status.addView(b);
-        }
-        g.addView(status);
-        g.addView(Ui.divider(a, Ui.LINE_SOFT));
-        g.addView(s.switchRow("Show it when Instagram opens", "A small card with today's count, for a few seconds",
+    static View popupRow(final Activity a, SettingsUi s) {
+        return s.switchRow("Show the count when I open one", "A small card with today's total, for a few seconds",
                 ScrollCount.popupOn(a), new CompoundButton.OnCheckedChangeListener() {
                     @Override public void onCheckedChanged(CompoundButton b, boolean v) { ScrollCount.setPopupOn(a, v); }
-                }));
-        g.addView(Ui.divider(a, Ui.LINE_SOFT));
-        TextView how = Ui.linkButton(a, on ? "How it counts" : "How to turn it on", Ui.INK);
+                }, Ui.SCROLL);
+    }
+
+    /** The two numbered steps to switch the counter on. */
+    static View accessSteps(Activity a) {
+        LinearLayout steps = Ui.group(a);
+        steps.setPadding(Ui.dp(a, 16), Ui.dp(a, 6), Ui.dp(a, 16), Ui.dp(a, 6));
+        steps.addView(step(a, "1", "Tap Open settings, find " + Ui.APP_NAME + " (often under Downloaded apps) and turn it on."));
+        steps.addView(Ui.divider(a, Ui.LINE_SOFT));
+        steps.addView(step(a, "2", "If it says Restricted setting: tap App info, then the ⋮ menu at the top right, then Allow restricted settings. Then do step 1 again."));
+        return steps;
+    }
+
+    /** "The counter is on" in green, or "The counter is off". */
+    static View statusRow(Activity a) {
+        boolean on = ScrollCount.serviceOn(a);
+        LinearLayout row = Ui.hbox(a);
+        row.setBackground(Ui.round(on ? 0xFFE3F4EC : Ui.SCROLL_SOFT, Ui.dp(a, 16)));
+        row.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
+        row.setMinimumHeight(Ui.dp(a, 52));
+        View dot = new View(a);
+        dot.setBackground(Ui.round(on ? Ui.GREEN : Ui.SCROLL, Ui.dp(a, 4)));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(a, 8), Ui.dp(a, 8));
+        dl.rightMargin = Ui.dp(a, 12);
+        row.addView(dot, dl);
+        row.addView(Ui.text(a, on ? "The counter is on" : "The counter is off", 15, Ui.INK, Ui.MEDIUM), Ui.weight(1));
+        if (on) Ui.pop(dot, 100);
+        return row;
+    }
+
+    static void openAccessibility(Activity a) { go(a, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+
+    static void openAppInfo(Activity a) {
+        go(a, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName())));
+    }
+
+    // ---------------- Settings ----------------
+
+    /** Settings: the counter's state, the apps, the pop-up, and help. */
+    static View settingsGroup(final Activity a, final SettingsUi s, final Runnable rerender) {
+        LinearLayout box = Ui.vbox(a);
+        LinearLayout g = Ui.group(a);
+        final boolean tracking = ScrollCount.tracking(a);
+        g.addView(s.switchRow("Scroll counter", tracking ? ScrollCount.appsOnText(a) : "Off. Nothing is counted.", tracking,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                        ScrollCount.setTracking(a, v);
+                        rerender.run();
+                    }
+                }, Ui.SCROLL));
+        if (tracking) {
+            g.addView(Ui.divider(a, Ui.LINE_SOFT));
+            final boolean on = ScrollCount.serviceOn(a);
+            LinearLayout status = Ui.hbox(a);
+            status.setMinimumHeight(Ui.dp(a, 60));
+            LinearLayout texts = Ui.vbox(a);
+            texts.addView(Ui.text(a, "Accessibility", 16, Ui.INK, Ui.REGULAR));
+            TextView d = Ui.text(a, on ? "Allowed, so it can count" : "Needed to count anything", 13, Ui.MUTED, Ui.REGULAR);
+            d.setPadding(0, Ui.dp(a, 2), Ui.dp(a, 10), 0);
+            texts.addView(d);
+            status.addView(texts, Ui.weight(1));
+            if (on) {
+                status.addView(Ui.text(a, "On", 15, Ui.GREEN, Ui.MEDIUM));
+            } else {
+                TextView b = Ui.text(a, "Turn on", 15, 0xFFFFFFFF, Ui.MEDIUM);
+                b.setGravity(Gravity.CENTER);
+                b.setMinHeight(Ui.dp(a, 40));
+                b.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
+                b.setBackground(Ui.ripple(Ui.round(Ui.SCROLL, Ui.dp(a, 999)), Ui.dp(a, 999), 0x33FFFFFF));
+                b.setClickable(true);
+                b.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { howTo(a); }
+                });
+                status.addView(b);
+            }
+            g.addView(status);
+            g.addView(Ui.divider(a, Ui.LINE_SOFT));
+            g.addView(popupRow(a, s));
+        }
+        box.addView(g, Ui.lp(-1, -2));
+        if (!tracking) return box;
+
+        box.addView(Ui.space(a, 12));
+        box.addView(appsGroup(a, s, null), Ui.lp(-1, -2));
+        box.addView(Ui.space(a, 12));
+        LinearLayout help = Ui.group(a);
+        TextView how = Ui.linkButton(a, "How it counts", Ui.INK);
         how.setMinHeight(Ui.dp(a, 56));
         how.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { howTo(a); }
         });
-        g.addView(how);
-        return g;
+        help.addView(how);
+        help.addView(Ui.divider(a, Ui.LINE_SOFT));
+        TextView sees = Ui.linkButton(a, "What it sees (if a count stays at 0)", Ui.INK);
+        sees.setMinHeight(Ui.dp(a, 56));
+        sees.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { whatItSees(a); }
+        });
+        help.addView(sees);
+        box.addView(help, Ui.lp(-1, -2));
+        return box;
     }
 
-    /** Bottom sheet with the two steps to switch the counter on (Accessibility, then restricted settings if asked). */
+    // ---------------- Sheets ----------------
+
+    /** Bottom sheet with the two steps to switch the counter on, and what it does. */
     static void howTo(final Activity a) {
         final Dialog d = new Dialog(a);
+        LinearLayout sheet = sheet(a, d);
+        sheet.addView(Ui.title(a, "Turn on the counter", 26, Ui.INK));
+        TextView sub = Ui.text(a, "Android lets an app notice scrolling only through Accessibility, so it's switched on there.", 15, Ui.SUB, Ui.REGULAR);
+        sub.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 16));
+        sheet.addView(sub);
+        sheet.addView(accessSteps(a), Ui.lp(-1, -2));
+        TextView note = Ui.text(a, "It only watches Instagram, YouTube, Snapchat and Pinterest, notices when a feed moves to the next item, and never reads what's on screen. Counts are close, not exact, and stay on this phone.", 13, Ui.MUTED, Ui.REGULAR);
+        note.setPadding(0, Ui.dp(a, 14), 0, Ui.dp(a, 16));
+        sheet.addView(note);
+        TextView open = Ui.colorButton(a, "Open settings", Ui.SCROLL);
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); openAccessibility(a); }
+        });
+        sheet.addView(open, Ui.lp(-1, -2));
+        TextView info = Ui.softButton(a, "App info");
+        info.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); openAppInfo(a); }
+        });
+        sheet.addView(info, Ui.lpm(a, -1, -2, 0, 10, 0, 0));
+        show(d, sheet);
+    }
+
+    /** The screen names last met in each app, to check why a count stays at 0. */
+    static void whatItSees(final Activity a) {
+        final Dialog d = new Dialog(a);
+        LinearLayout sheet = sheet(a, d);
+        sheet.addView(Ui.title(a, "What it sees", 26, Ui.INK));
+        TextView sub = Ui.text(a, "The names of the last screens that scrolled in each app. Scroll a bit in an app, then come back. If a feed you watched shows \"not counted\", this list shows what to fix.", 15, Ui.SUB, Ui.REGULAR);
+        sub.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 16));
+        sheet.addView(sub);
+        LinearLayout g = Ui.group(a);
+        for (int i = 0; i < ScrollCount.APPS.length; i++) {
+            ScrollCount.App app = ScrollCount.APPS[i];
+            if (i > 0) g.addView(Ui.divider(a, Ui.LINE_SOFT));
+            LinearLayout row = Ui.vbox(a);
+            row.setPadding(0, Ui.dp(a, 12), 0, Ui.dp(a, 12));
+            row.addView(Ui.text(a, app.name, 15, Ui.INK, Ui.MEDIUM));
+            String ids = ScrollCount.lastIds(a, app.pkg);
+            TextView t = Ui.text(a, ids.isEmpty() ? "Nothing seen yet" : ids, 13, Ui.MUTED, Ui.REGULAR);
+            t.setTextIsSelectable(true);
+            row.addView(t);
+            g.addView(row, Ui.lp(-1, -2));
+        }
+        sheet.addView(g, Ui.lp(-1, -2));
+        TextView close = Ui.softButton(a, "Close");
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        sheet.addView(close, Ui.lpm(a, -1, -2, 0, 16, 0, 0));
+        show(d, sheet);
+    }
+
+    private static LinearLayout sheet(Activity a, Dialog d) {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout sheet = Ui.vbox(a);
         GradientDrawable bg = new GradientDrawable();
@@ -114,46 +384,16 @@ public final class ScrollUi {
         sheet.setBackground(bg);
         int pd = Ui.dp(a, 24);
         sheet.setPadding(pd, Ui.dp(a, 12), pd, Ui.dp(a, 20));
-
         View handle = new View(a);
         handle.setBackground(Ui.round(Ui.LINE, Ui.dp(a, 3)));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(Ui.dp(a, 40), Ui.dp(a, 5));
         hl.gravity = Gravity.CENTER_HORIZONTAL;
         sheet.addView(handle, hl);
         sheet.addView(Ui.space(a, 20));
-        sheet.addView(Ui.title(a, "Turn on the reel counter", 26, Ui.INK));
-        TextView sub = Ui.text(a, "Android lets an app see scrolling only through Accessibility, so it's switched on there.", 15, Ui.SUB, Ui.REGULAR);
-        sub.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 16));
-        sheet.addView(sub);
+        return sheet;
+    }
 
-        LinearLayout steps = Ui.group(a);
-        steps.setPadding(Ui.dp(a, 16), Ui.dp(a, 6), Ui.dp(a, 16), Ui.dp(a, 6));
-        steps.addView(step(a, "1", "Tap Open settings, find " + Ui.APP_NAME + " (often under Downloaded apps) and turn it on."));
-        steps.addView(Ui.divider(a, Ui.LINE_SOFT));
-        steps.addView(step(a, "2", "If it says Restricted setting: tap App info, then the ⋮ menu at the top right, then Allow restricted settings. Then do step 1 again."));
-        sheet.addView(steps, Ui.lp(-1, -2));
-
-        TextView note = Ui.text(a, "It only watches Instagram and YouTube, notices when Reels or Shorts move to the next video, and never reads what's on screen. The count is close, not exact, and stays on this phone.", 13, Ui.MUTED, Ui.REGULAR);
-        note.setPadding(0, Ui.dp(a, 14), 0, Ui.dp(a, 16));
-        sheet.addView(note);
-
-        TextView open = Ui.primaryButton(a, "Open settings");
-        open.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                d.dismiss();
-                go(a, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
-        });
-        sheet.addView(open, Ui.lp(-1, -2));
-        TextView info = Ui.softButton(a, "App info");
-        info.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                d.dismiss();
-                go(a, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName())));
-            }
-        });
-        sheet.addView(info, Ui.lpm(a, -1, -2, 0, 10, 0, 0));
-
+    private static void show(Dialog d, View sheet) {
         d.setContentView(sheet);
         Window w = d.getWindow();
         if (w != null) {
@@ -172,7 +412,7 @@ public final class ScrollUi {
         row.setPadding(0, Ui.dp(a, 12), 0, Ui.dp(a, 12));
         TextView num = Ui.text(a, n, 14, 0xFFFFFFFF, Ui.MEDIUM);
         num.setGravity(Gravity.CENTER);
-        num.setBackground(Ui.round(Ui.INK, Ui.dp(a, 12)));
+        num.setBackground(Ui.round(Ui.SCROLL, Ui.dp(a, 12)));
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(Ui.dp(a, 24), Ui.dp(a, 24));
         nl.rightMargin = Ui.dp(a, 12);
         row.addView(num, nl);

@@ -18,6 +18,10 @@ public final class Prefs {
     public boolean setupDone() { return sp.getBoolean("setup_done", false); }
     public void setSetupDone(boolean v) { sp.edit().putBoolean("setup_done", v).apply(); }
 
+    /** The Time part (check-ins). Off means no buzzes and no check-ins at all, unlike a pause. */
+    public boolean timeOn() { return sp.getBoolean("time_on", true); }
+    public void setTimeOn(boolean v) { sp.edit().putBoolean("time_on", v).apply(); }
+
     public boolean enabled() { return sp.getBoolean("enabled", true); }
     public void setEnabled(boolean v) { sp.edit().putBoolean("enabled", v).putLong("paused_until", 0).apply(); }
 

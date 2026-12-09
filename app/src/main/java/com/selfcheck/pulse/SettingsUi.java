@@ -382,6 +382,11 @@ public final class SettingsUi {
     }
 
     public View switchRow(String title, String desc, boolean checked, CompoundButton.OnCheckedChangeListener l) {
+        return switchRow(title, desc, checked, l, Ui.INK);
+    }
+
+    /** A switch row whose "on" track uses the given colour (black for Time, indigo for Scroll). */
+    public View switchRow(String title, String desc, boolean checked, CompoundButton.OnCheckedChangeListener l, int onColor) {
         LinearLayout row = Ui.hbox(a);
         row.setMinimumHeight(Ui.dp(a, 64));
         row.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
@@ -398,7 +403,7 @@ public final class SettingsUi {
         sw.setContentDescription(title);
         int[][] states = {{android.R.attr.state_checked}, {}};
         sw.setThumbTintList(new ColorStateList(states, new int[]{0xFFFFFFFF, 0xFFFFFFFF}));
-        sw.setTrackTintList(new ColorStateList(states, new int[]{Ui.INK, Ui.MID}));
+        sw.setTrackTintList(new ColorStateList(states, new int[]{onColor, Ui.MID}));
         // SRC replaces the theme's see-through track, so "on" reads as solid black and "off" as grey.
         sw.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC);
         sw.setOnCheckedChangeListener(l);

@@ -104,16 +104,28 @@ public class Shots {
     @Test public void onboarding() throws Exception {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         save(a, "01-welcome");
-        click(a, "Set it up");
-        save(a, "02-how-often");
+        saveScroll(a, "01b-welcome-full");
+        click(a, "Get started");
+        save(a, "02-choose");
+        click(a, "Continue");
+        save(a, "03-time-when");
         click(a, "Next");
-        save(a, "03-when");
+        save(a, "04-time-access");
         click(a, "Next");
-        save(a, "04-access");
-        click(a, "Turn it on");
-        save(a, "05-ready");
-        click(a, "Go to Today");
-        save(a, "06-today-first");
+        save(a, "05-scroll-apps");
+        click(a, "Next");
+        save(a, "06-scroll-access");
+        click(a, "Do it later");
+        save(a, "07-ready");
+        click(a, "Start");
+        save(a, "08-time-first");
+    }
+
+    @Test public void scrollOnlySetup() throws Exception {
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        click(a, "Get started");
+        tab(a, "Time, picked");
+        save(a, "09-choose-scroll-only");
     }
 
     @Test public void checkInAndPause() throws Exception {
@@ -126,10 +138,6 @@ public class Shots {
         android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
         saveView(d.getWindow().getDecorView(), a.getWindow().getDecorView().getWidth(), "31-pause-sheet");
         d.dismiss();
-        tab(a, "Settings");
-        saveScroll(a, "32-settings-full");
-        tab(a, "History");
-        saveScroll(a, "33-history-full");
     }
 
     private void seed() {
@@ -152,56 +160,84 @@ public class Shots {
         Alarms.reschedule(app);
     }
 
-    @Test public void tabs() throws Exception {
+    private void seedScroll() {
+        android.provider.Settings.Secure.putString(app.getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                new android.content.ComponentName(app, ScrollWatch.class).flattenToString());
+        long now = System.currentTimeMillis();
+        int[][] days = { // reels, posts, stories, shorts, spotlight, pins, for 6 days ago .. today
+                {30, 12, 6, 10, 8, 4}, {48, 20, 9, 15, 0, 7}, {22, 9, 4, 6, 12, 0}, {55, 25, 12, 20, 9, 10},
+                {35, 14, 5, 12, 4, 6}, {41, 18, 8, 9, 6, 3}, {37, 16, 7, 12, 5, 6}};
+        int[] kinds = {ScrollCount.REEL, ScrollCount.POST, ScrollCount.STORY, ScrollCount.SHORT, ScrollCount.SPOTLIGHT, ScrollCount.PIN};
+        for (int d = 0; d < days.length; d++) {
+            long t = now - (6 - d) * 86_400_000L;
+            for (int k = 0; k < kinds.length; k++) if (days[d][k] > 0) ScrollCount.add(app, kinds[k], days[d][k], t);
+        }
+    }
+
+    @Test public void timeTab() throws Exception {
         seed();
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
-        save(a, "10-today");
-        tab(a, "History");
-        save(a, "11-history");
-        tab(a, "Settings");
-        save(a, "12-settings");
+        save(a, "10-time-today");
+        saveScroll(a, "10b-time-today-full");
+        click(a, "History");
+        save(a, "11-time-history");
         new Prefs(app).setPausedUntil(System.currentTimeMillis() + 3600000L);
         Alarms.reschedule(app);
-        tab(a, "Today");
-        save(a, "13-today-paused");
+        click(a, "Today");
+        save(a, "13-time-paused");
+    }
+
+    @Test public void timeOff() throws Exception {
+        Prefs p = new Prefs(app);
+        p.setSetupDone(true);
+        p.setTimeOn(false);
+        seedScroll();
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        save(a, "14-scroll-first-when-time-off");
+        tab(a, "Time");
+        save(a, "15-time-off");
+        tab(a, "Settings");
+        saveScroll(a, "16-settings-time-off");
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") public void smallPhone() throws Exception {
         seed();
+        seedScroll();
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
-        save(a, "20-small-today");
+        save(a, "20-small-time");
+        tab(a, "Scroll");
+        save(a, "21-small-scroll");
     }
 
-    @Test public void reelCounter() throws Exception {
+    @Test public void scrollTab() throws Exception {
         seed();
         app.getSharedPreferences("scroll_counts", 0).edit().clear().commit();
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
-        saveScroll(a, "40-today-counter-off");
+        tab(a, "Scroll");
+        save(a, "40-scroll-off");
         ScrollUi.howTo(a);
         android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
         saveView(d.getWindow().getDecorView(), a.getResources().getDisplayMetrics().widthPixels, "41-turn-on-sheet");
         d.dismiss();
 
-        android.provider.Settings.Secure.putString(app.getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                new android.content.ComponentName(app, ScrollWatch.class).flattenToString());
-        long now = System.currentTimeMillis();
-        for (int i = 0; i < 37; i++) ScrollCount.add(app, ScrollCount.REEL, now);
-        for (int i = 0; i < 12; i++) ScrollCount.add(app, ScrollCount.SHORT, now);
+        seedScroll();
         a = Robolectric.buildActivity(MainActivity.class).setup().get();
-        saveScroll(a, "42-today-counter-on");
+        tab(a, "Scroll");
+        save(a, "42-scroll-on");
+        saveScroll(a, "42b-scroll-on-full");
         tab(a, "Settings");
-        saveScroll(a, "43-settings-counter");
+        saveScroll(a, "43-settings-full");
+        ScrollCount.setLastIds(app, ScrollCount.INSTAGRAM, "counted as reels: clips_viewer_view_pager, root");
+        ScrollUi.whatItSees(a);
+        d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        saveView(d.getWindow().getDecorView(), a.getResources().getDisplayMetrics().widthPixels, "44-what-it-sees");
+        d.dismiss();
 
-        // The card shown at the top of Instagram, drawn on a grey stand-in for the app behind it
+        // The card shown at the top of an app when it opens, drawn on a grey stand-in for the app behind it
         android.widget.FrameLayout bg = new android.widget.FrameLayout(a);
         bg.setBackgroundColor(0xFF2B2B2B);
         bg.setPadding(0, Ui.dp(a, 44), 0, Ui.dp(a, 24));
-        bg.addView(ScrollWatch.card(a, 37, 12));
-        saveView(bg, a.getResources().getDisplayMetrics().widthPixels, "44-instagram-card");
-        android.widget.FrameLayout bg2 = new android.widget.FrameLayout(a);
-        bg2.setBackgroundColor(0xFF2B2B2B);
-        bg2.setPadding(0, Ui.dp(a, 44), 0, Ui.dp(a, 24));
-        bg2.addView(ScrollWatch.card(a, 0, 0));
-        saveView(bg2, a.getResources().getDisplayMetrics().widthPixels, "45-instagram-card-zero");
+        bg.addView(ScrollWatch.card(a, System.currentTimeMillis()));
+        saveView(bg, a.getResources().getDisplayMetrics().widthPixels, "45-popup-card");
     }
 }

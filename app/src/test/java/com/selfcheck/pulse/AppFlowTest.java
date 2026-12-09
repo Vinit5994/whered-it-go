@@ -64,6 +64,11 @@ public class AppFlowTest {
         return null;
     }
 
+    private static View described(View root, String desc) {
+        for (View v : all(root)) if (desc.contentEquals(String.valueOf(v.getContentDescription())) && v.isShown()) return v;
+        return null;
+    }
+
     private static boolean has(View root, String startsWith) { return text(root, startsWith) != null; }
 
     private static <T> T find(View root, Class<T> cls) {
@@ -100,19 +105,28 @@ public class AppFlowTest {
     @Test @Config(qualifiers = "w393dp-h852dp-xxhdpi") public void setupFlowThenTodayScreen() {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         View root = c.get().getWindow().getDecorView();
-        // Welcome
-        assertTrue(has(root, "Where did your last 15 minutes go?"));
+        // Welcome shows both parts
+        assertTrue(has(root, "See where your day goes"));
         assertTrue(has(root, "Answered two emails"));
-        text(root, "Set it up").performClick();
+        assertTrue(has(root, "scrolled today"));
+        text(root, "Get started").performClick();
         idle();
-        // Step 1: how often
-        assertTrue(has(root, "How often should I check in?"));
-        assertTrue(has(root, "Step 1 of 3"));
+        // Step 1: pick the parts (both are picked at first; a tap toggles)
+        assertTrue(has(root, "What do you want to track?"));
+        assertTrue(has(root, "Step 1 of 5"));
+        View scrollCard = described(root, "Scroll, picked");
+        scrollCard.performClick();
+        assertNotNull(described(root, "Scroll, not picked"));
+        described(root, "Scroll, not picked").performClick();
+        assertNotNull(described(root, "Scroll, picked"));
+        text(root, "Continue").performClick();
+        idle();
+        // Step 2: Time, how often and when
+        assertTrue(has(root, "How often, and when?"));
+        assertTrue(has(root, "Step 2 of 5"));
         // The step is laid out on screen: title near the top, Next button reachable (a real phone once showed it blank)
-        int[] title = place(root, text(root, "How often should I check in?"));
+        int[] title = place(root, text(root, "How often, and when?"));
         assertTrue("title near the top, was at " + title[0], title[0] < title[2] / 3);
-        int[] next = place(root, text(root, "Next"));
-        assertTrue("Next on screen: " + next[0] + "-" + next[1] + " of " + next[2], next[1] <= next[2] && next[0] > title[1]);
         assertTrue(has(root, "15"));
         assertTrue(has(root, "Every 15 min you'll write what you did"));
         View plus = null;
@@ -123,31 +137,46 @@ public class AppFlowTest {
         assertTrue(has(root, "Every 20 min"));
         text(root, "15").performClick();
         assertEquals(15, new Prefs(app).interval());
-        text(root, "Next").performClick();
-        idle();
-        // Step 2: when
-        assertTrue(has(root, "When should I ask?"));
         assertTrue("default window starts 9 AM", has(root, "9:00"));
-        // Back goes one step back, Next comes forward again
-        text(root, "‹  Back").performClick();
-        idle();
-        assertTrue(has(root, "How often should I check in?"));
         text(root, "Next").performClick();
         idle();
-        text(root, "Next").performClick();
-        idle();
-        // Step 3: permissions
+        // Step 3: Time permissions
         assertTrue(has(root, "Let it reach you"));
         assertTrue(has(root, "Notifications"));
         assertTrue(has(root, "Display over other apps"));
+        // Back goes one step back, Next comes forward again
+        text(root, "‹  Back").performClick();
+        idle();
+        assertTrue(has(root, "How often, and when?"));
+        text(root, "Next").performClick();
+        idle();
+        text(root, "Next").performClick();
+        idle();
+        // Step 4: Scroll, which apps
+        assertTrue(has(root, "Which apps should I count?"));
+        assertTrue(has(root, "Snapchat"));
+        assertTrue(has(root, "Spotlight videos and stories"));
+        described(root, "Pinterest").performClick();
+        assertFalse(ScrollCount.appOn(app, ScrollCount.PINTEREST));
+        int[] next = place(root, text(root, "Next"));
+        assertTrue("Next on screen: " + next[0] + "-" + next[1] + " of " + next[2], next[1] <= next[2]);
+        text(root, "Next").performClick();
+        idle();
+        // Step 5: switch the counter on, or leave it for later
+        assertTrue(has(root, "Turn on the counter"));
+        assertTrue(has(root, "The counter is off"));
+        assertTrue(has(root, "Open settings"));
         assertFalse(new Prefs(app).setupDone());
-        text(root, "Turn it on").performClick();
+        text(root, "Do it later").performClick();
         idle();
         Prefs p = new Prefs(app);
         assertTrue(p.setupDone());
+        assertTrue(p.timeOn());
+        assertTrue(ScrollCount.tracking(app));
         assertTrue(has(root, "You're set"));
         assertTrue(has(root, "First buzz"));
-        text(root, "Go to Today").performClick();
+        assertTrue(has(root, "Turn on the counter from the Scroll tab"));
+        text(root, "Start").performClick();
         idle();
         assertTrue(has(root, "Next check-in in"));
         assertTrue(has(root, "Log what I just did"));
@@ -159,19 +188,23 @@ public class AppFlowTest {
         assertTrue(alarm.getTriggerAtMs() > System.currentTimeMillis());
 
         // Nav labels sit in the middle of their tab, not against the screen edge
-        View todayTab = null;
-        for (View v : all(root)) if ("Today".contentEquals(String.valueOf(v.getContentDescription()))) todayTab = v;
-        assertNotNull(todayTab);
-        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, ((ViewGroup) todayTab).getChildAt(0).getLayoutParams().width);
+        View timeTab = null;
+        for (View v : all(root)) if ("Time".contentEquals(String.valueOf(v.getContentDescription()))) timeTab = v;
+        assertNotNull(timeTab);
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, ((ViewGroup) timeTab).getChildAt(0).getLayoutParams().width);
 
-        // Other tabs render, each with the same Pause control
-        tab(root, "History");
+        // History sits inside the Time tab
+        text(root, "History").performClick();
         idle();
         assertTrue(has(root, "average this week"));
         assertTrue(has(root, "Pause"));
-        text(root, "Month").performClick();
+        text(root, "Show 30 days").performClick();
         idle();
         assertTrue(has(root, "average, last 30 days"));
+        // The Scroll tab asks to turn the counter on
+        tab(root, "Scroll");
+        idle();
+        assertTrue(has(root, "Turn on the counter"));
         tab(root, "Settings");
         idle();
         assertTrue(has(root, "Every"));
@@ -189,8 +222,10 @@ public class AppFlowTest {
         assertFalse(new Prefs(app).enabled());
         assertTrue(has(root, "Paused until you resume"));
         assertTrue(has(root, "Resume"));
-        // Today shows the paused card with a clear way back
-        tab(root, "Today");
+        // Time shows the paused card with a clear way back
+        tab(root, "Time");
+        idle();
+        text(root, "Today").performClick();
         idle();
         assertTrue(has(root, "Reminders are off"));
         text(root, "Resume now").performClick();
@@ -412,5 +447,49 @@ public class AppFlowTest {
         assertTrue(has(root, "Paused"));
         assertTrue(has(root, "Reminders are off"));
         assertTrue(has(root, "Resume now"));
+    }
+
+    @Test public void scrollOnlySetupThenAddTimeLater() {
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        View root = c.get().getWindow().getDecorView();
+        text(root, "Get started").performClick();
+        idle();
+        described(root, "Time, picked").performClick();
+        assertTrue(has(root, "Step 1 of 3"));
+        text(root, "Continue").performClick();
+        idle();
+        assertTrue(has(root, "Step 2 of 3"));
+        assertTrue(has(root, "Which apps should I count?"));
+        text(root, "Next").performClick();
+        idle();
+        text(root, "Do it later").performClick();
+        idle();
+        Prefs p = new Prefs(app);
+        assertTrue(p.setupDone());
+        assertFalse("Time was not picked", p.timeOn());
+        assertFalse(has(root, "Try a check-in now"));
+        text(root, "Start").performClick();
+        idle();
+        assertTrue(has(root, "Turn on the counter"));
+        AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
+        assertEquals("no buzzes without Time", null, shadowOf(am).peekNextScheduledAlarm());
+        // Time can be set up later from its own tab
+        tab(root, "Time");
+        idle();
+        assertTrue(has(root, "Check in every 15 minutes"));
+        text(root, "Set up Time").performClick();
+        idle();
+        assertTrue(has(root, "How often, and when?"));
+        assertTrue(has(root, "Step 1 of 2"));
+        text(root, "Next").performClick();
+        idle();
+        text(root, "Finish").performClick();
+        idle();
+        assertTrue(new Prefs(app).timeOn());
+        assertTrue(has(root, "You're set"));
+        assertNotNull(shadowOf(am).peekNextScheduledAlarm());
+        text(root, "Start").performClick();
+        idle();
+        assertTrue(has(root, "Next check-in in"));
     }
 }

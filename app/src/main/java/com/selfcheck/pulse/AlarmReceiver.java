@@ -15,7 +15,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         Prefs p = new Prefs(c);
         boolean test = ACTION_TEST.equals(intent.getAction());
         long now = System.currentTimeMillis();
-        if (!test && (!p.enabled() || !p.setupDone())) return;
+        if (!test && (!p.timeOn() || !p.enabled() || !p.setupDone())) return;
         if (!test && p.pausedUntil() > now) { Alarms.reschedule(c); return; }
 
         long slot = test ? now : intent.getLongExtra(Alarms.EXTRA_SLOT, now);

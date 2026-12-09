@@ -16,6 +16,9 @@ public class BarChartView extends View {
     private String[] labels = new String[0];
     private int highlight = -1;
     private float anim = 0;
+    private float max = 5f;
+    private boolean whole = false;
+    private int accent = Ui.ACCENT;
     private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ghost = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -36,6 +39,13 @@ public class BarChartView extends View {
         val.setTextSize(Ui.dp(c, 11));
         grid.setColor(0x00000000);
         grid.setStrokeWidth(Ui.dp(c, 1));
+    }
+
+    /** Counts instead of ratings: bars scale to {@code max} and labels are whole numbers. */
+    public void setScale(float max, boolean whole, int accent) {
+        this.max = max <= 0 ? 1 : max;
+        this.whole = whole;
+        this.accent = accent;
     }
 
     public void setData(float[] values, String[] labels, int highlight) {
@@ -75,11 +85,11 @@ public class BarChartView extends View {
                 r.set(cx - bw / 2, bottom - stub, cx + bw / 2, bottom);
                 c.drawRoundRect(r, stub / 2, stub / 2, ghost);
             } else {
-                float bh = Math.max(Ui.dp(getContext(), 10), h * (v / 5f) * anim);
+                float bh = Math.max(Ui.dp(getContext(), 10), h * Math.min(1f, v / max) * anim);
                 r.set(cx - bw / 2, bottom - bh, cx + bw / 2, bottom);
-                bar.setColor(i == highlight ? Ui.ACCENT : Ui.INK);
+                bar.setColor(i == highlight ? accent : Ui.INK);
                 c.drawRoundRect(r, rad, rad, bar);
-                if (anim > 0.95f) c.drawText(String.format(Locale.US, "%.1f", v), cx, bottom - bh - Ui.dp(getContext(), 5), val);
+                if (anim > 0.95f) c.drawText(whole ? String.valueOf(Math.round(v)) : String.format(Locale.US, "%.1f", v), cx, bottom - bh - Ui.dp(getContext(), 5), val);
             }
             label.setColor(i == highlight ? Ui.INK : Ui.MUTED);
             label.setTypeface(i == highlight ? Ui.BOLD : Ui.MEDIUM);

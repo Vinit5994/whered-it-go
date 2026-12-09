@@ -14,23 +14,20 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Watches only Instagram and YouTube (set in res/xml/scroll_watch.xml). It reads which screen is
- * scrolling, never what is on it, counts each new Reel or Short, and shows today's count for a few
- * seconds when Instagram opens. Nothing leaves the phone.
+ * Watches only Instagram, YouTube, Snapchat and Pinterest (set in res/xml/scroll_watch.xml). It reads
+ * which screen is scrolling, never what is on it, counts each new reel, post, story, Short or pin, and
+ * shows today's count for a few seconds when one of those apps opens. Nothing leaves the phone.
  */
 public class ScrollWatch extends AccessibilityService {
-    private final ScrollCount.Tracker ig = new ScrollCount.Tracker();
-    private final ScrollCount.Tracker yt = new ScrollCount.Tracker();
+    private final Map<String, ScrollCount.Tracker> trackers = new HashMap<>();
+    private final Map<String, Long> lastSeen = new HashMap<>();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private long lastInstagramAt;
     private View shown;
-
-    @Override protected void onServiceConnected() {
-        lastInstagramAt = ScrollCount.lastInstagramAt(this);
-    }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getPackageName() == null) return;
@@ -41,20 +38,44 @@ public class ScrollWatch extends AccessibilityService {
 
     /** Everything the service does with one event (kept apart from AccessibilityEvent so it can be tested). */
     void handle(String pkg, int type, List<String> ids, int index, long now) {
-        boolean isIg = ScrollCount.INSTAGRAM.equals(pkg);
-        if (isIg) {
-            if (ScrollCount.justOpened(lastInstagramAt, now) && ScrollCount.popupOn(this)) showCount(now);
-            if (now - lastInstagramAt > 30_000L) ScrollCount.setLastInstagramAt(this, now);
-            lastInstagramAt = now;
-        }
-        ScrollCount.Tracker t = isIg ? ig : ScrollCount.YOUTUBE.equals(pkg) ? yt : null;
-        if (t == null) return;
+        ScrollCount.App app = ScrollCount.app(pkg);
+        if (app == null || !ScrollCount.tracking(this) || !ScrollCount.appOn(this, pkg)) return;
+        Long seen = lastSeen.get(pkg);
+        long last = seen != null ? seen : ScrollCount.lastSeen(this, pkg);
+        if (ScrollCount.justOpened(last, now) && ScrollCount.popupOn(this)) showCount(now);
+        if (now - last > 30_000L) ScrollCount.setLastSeen(this, pkg, now);
+        lastSeen.put(pkg, now);
+
+        ScrollCount.Tracker t = trackers.get(pkg);
+        if (t == null) { t = new ScrollCount.Tracker(); trackers.put(pkg, t); }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             t.reset();
         } else if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             int kind = ScrollCount.kind(pkg, ids);
-            if (t.onScroll(kind, index, now)) ScrollCount.add(this, kind, now);
+            ScrollCount.add(this, kind, t.onScroll(kind, index, now), now);
+            remember(pkg, ids, kind);
         }
+    }
+
+    private final Map<String, String> lastIds = new HashMap<>();
+
+    /** Keeps the newest screen names seen in each app, for "What it sees" in Settings. */
+    private void remember(String pkg, List<String> ids, int kind) {
+        if (ids == null) return;
+        StringBuilder sb = new StringBuilder();
+        for (String id : ids) {
+            if (id == null) continue;
+            String s = id.substring(id.indexOf('/') + 1);
+            if (sb.indexOf(s) >= 0) continue;
+            if (sb.length() > 0) sb.append(" < ");
+            sb.append(s);
+            if (sb.length() > 120) break;
+        }
+        String line = (kind == ScrollCount.NONE ? "not counted: " : "counted as " + ScrollCount.word(kind, 2) + ": ")
+                + (sb.length() == 0 ? "no screen names" : sb.toString());
+        if (line.equals(lastIds.get(pkg))) return;
+        lastIds.put(pkg, line);
+        ScrollCount.setLastIds(this, pkg, line);
     }
 
     /** The card on screen right now, if any (for tests). */
@@ -85,7 +106,7 @@ public class ScrollWatch extends AccessibilityService {
         main.post(new Runnable() {
             @Override public void run() {
                 hide();
-                final View card = card(ScrollWatch.this, ScrollCount.reels(ScrollWatch.this, now), ScrollCount.shorts(ScrollWatch.this, now));
+                final View card = card(ScrollWatch.this, now);
                 WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
                 WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                         WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -124,30 +145,55 @@ public class ScrollWatch extends AccessibilityService {
         shown = null;
     }
 
-    /** The small card shown at the top of Instagram. */
-    static View card(Context c, int reels, int shorts) {
+    /** The small card shown at the top of an app when it opens: today's total and the biggest parts of it. */
+    static View card(Context c, long now) {
         LinearLayout outer = Ui.vbox(c);
         int m = Ui.dp(c, 16);
         outer.setPadding(m, 0, m, 0);
         LinearLayout card = Ui.hbox(c);
-        // A thin light edge so it stands out on the black Reels screen.
+        // A thin light edge so it stands out on a black video screen.
         card.setBackground(Ui.roundStroke(Ui.INK, Ui.dp(c, 22), Ui.dp(c, 1), Ui.DARK_LINE));
         card.setPadding(Ui.dp(c, 18), Ui.dp(c, 14), Ui.dp(c, 18), Ui.dp(c, 14));
         card.setElevation(Ui.dp(c, 8));
         View dot = new View(c);
-        dot.setBackground(Ui.round(Ui.ACCENT, Ui.dp(c, 5)));
+        dot.setBackground(Ui.round(Ui.SCROLL, Ui.dp(c, 5)));
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 10), Ui.dp(c, 10));
         dl.rightMargin = Ui.dp(c, 14);
         card.addView(dot, dl);
         LinearLayout texts = Ui.vbox(c);
-        TextView head = Ui.text(c, Ui.APP_NAME, 12, Ui.DARK_SUB, Ui.MEDIUM);
-        texts.addView(head);
-        String big = reels == 0 ? "No reels yet today" : ScrollCount.reelsText(reels) + " today";
+        texts.addView(Ui.text(c, Ui.APP_NAME, 12, Ui.DARK_SUB, Ui.MEDIUM));
+        int total = ScrollCount.total(c, now);
+        String big = total == 0 ? "Nothing scrolled yet today" : total + " scrolled today";
         texts.addView(Ui.title(c, big, 22, 0xFFFFFFFF));
-        if (shorts > 0) texts.addView(Ui.text(c, "Plus " + ScrollCount.shortsText(shorts) + " on YouTube", 14, Ui.DARK_SOFT, Ui.REGULAR));
+        String parts = topParts(c, now, 3);
+        if (parts.length() > 0) texts.addView(Ui.text(c, parts, 14, Ui.DARK_SOFT, Ui.REGULAR));
         card.addView(texts, Ui.weight(1));
-        card.setContentDescription(big + (shorts > 0 ? ", plus " + ScrollCount.shortsText(shorts) + " on YouTube" : ""));
+        card.setContentDescription(big + (parts.length() > 0 ? ". " + parts : ""));
         outer.addView(card, Ui.lp(-1, -2));
         return outer;
+    }
+
+    /** "23 reels, 12 Shorts, 6 pins": the biggest counts today, largest first. */
+    static String topParts(Context c, long now, int max) {
+        List<int[]> all = new ArrayList<>();
+        for (ScrollCount.App a : ScrollCount.APPS) {
+            if (!ScrollCount.appOn(c, a.pkg)) continue;
+            for (int k : a.kinds) {
+                int n = ScrollCount.count(c, k, now);
+                if (n > 0) all.add(new int[]{k, n});
+            }
+        }
+        java.util.Collections.sort(all, new java.util.Comparator<int[]>() {
+            @Override public int compare(int[] x, int[] y) { return y[1] - x[1]; }
+        });
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < all.size() && i < max; i++) {
+            if (i > 0) sb.append(", ");
+            int k = all.get(i)[0];
+            String w = ScrollCount.text(k, all.get(i)[1]);
+            if (k == ScrollCount.SNAP_STORY) w += " on Snapchat";
+            sb.append(w);
+        }
+        return sb.toString();
     }
 }

@@ -12,6 +12,7 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.CompoundButton;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -25,16 +26,21 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/** Home: a short first-run setup, then Today / History / Settings. */
+/**
+ * Home. The app has two parts, each with its own tab, colour and setup:
+ * Time (orange): a buzz every few minutes asks what you did, and you rate it.
+ * Scroll (indigo): counts the reels, posts, stories, Shorts and pins you scroll.
+ */
 public class MainActivity extends Activity {
-    private static final int TAB_TODAY = 0, TAB_HISTORY = 1, TAB_SETTINGS = 2;
-    /** Setup pages are SETUP + 0 (welcome) to SETUP + 4 (ready). */
-    private static final int SETUP = 10, SETUP_STEPS = 3;
+    private static final int TAB_TIME = 0, TAB_SCROLL = 1, TAB_SETTINGS = 2;
+    /** Setup pages: SETUP + 0 is the welcome, SETUP + 1..n the steps in {@link #flow}, then the ready page. */
+    private static final int SETUP = 10;
+    private static final int CHOOSE = 1, TIME_WHEN = 2, TIME_ACCESS = 3, SCROLL_APPS = 4, SCROLL_ACCESS = 5;
 
     private Prefs p;
     private FrameLayout content;
     private LinearLayout nav;
-    private int page = TAB_TODAY;
+    private int page = TAB_TIME;
     private int shownPage = -1;
     private SettingsUi settingsUi;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -44,12 +50,18 @@ public class MainActivity extends Activity {
     private final List<TextView> navLabels = new ArrayList<>();
     private final List<View> navDots = new ArrayList<>();
     private boolean monthView;
+    private boolean timeHistory;
     private long openDay = -1;
     private Runnable typer;
 
+    /** The steps of the setup now running, and what was picked on the first one. */
+    private int[] flow = {CHOOSE};
+    private boolean wantTime = true, wantScroll = true;
+    private int returnTab = TAB_TIME;
+
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (page == TAB_TODAY) {
+            if (page == TAB_TIME && !timeHistory && p.timeOn()) {
                 long next = p.nextAt();
                 if (next != shownNext || p.paused() != shownPaused) render();
                 else if (countdown != null && next > 0) setBig(countdown, Fmt.duration(next - System.currentTimeMillis()));
@@ -74,7 +86,7 @@ public class MainActivity extends Activity {
         nav = buildNav();
         root.addView(nav, Ui.lp(-1, -2));
         setContentView(root);
-        page = p.setupDone() ? TAB_TODAY : SETUP;
+        page = p.setupDone() ? firstTab() : SETUP;
         render();
     }
 
@@ -96,11 +108,21 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (page > SETUP && page <= SETUP + SETUP_STEPS) { go(page - 1); return; }
-        if (page == SETUP + SETUP_STEPS + 1) { go(TAB_TODAY); return; }
-        if (page == TAB_HISTORY || page == TAB_SETTINGS) { go(TAB_TODAY); return; }
+        if (isSetup(page)) {
+            int i = page - SETUP;
+            if (i > flow.length) { go(firstTab()); return; }
+            if (i > 1) { go(page - 1); return; }
+            if (i == 1) { go(p.setupDone() ? returnTab : SETUP); return; }
+            super.onBackPressed();
+            return;
+        }
+        if (page == TAB_TIME && timeHistory) { timeHistory = false; render(); return; }
+        if (page != firstTab()) { go(firstTab()); return; }
         super.onBackPressed();
     }
+
+    /** The tab that opens first: Time, unless only Scroll is in use. */
+    private int firstTab() { return !p.timeOn() && ScrollCount.tracking(this) ? TAB_SCROLL : TAB_TIME; }
 
     private void go(int newPage) {
         page = newPage;
@@ -120,9 +142,9 @@ public class MainActivity extends Activity {
         nav.setVisibility(isSetup(page) ? View.GONE : View.VISIBLE);
         View v;
         if (isSetup(page)) v = setup(page - SETUP, changed);
-        else if (page == TAB_HISTORY) v = history();
+        else if (page == TAB_SCROLL) v = scrollTab(changed);
         else if (page == TAB_SETTINGS) v = settings();
-        else v = today(changed);
+        else v = timeTab(changed);
         content.addView(v, new FrameLayout.LayoutParams(-1, -1));
         if (changed && shownPage >= 0) Ui.pageIn(v, dir);
         for (int i = 0; i < navLabels.size(); i++) {
@@ -156,26 +178,6 @@ public class MainActivity extends Activity {
 
     private TextView label(String s) { return Ui.label(this, s, Ui.MUTED); }
 
-    /** Page title with a small line under it, and the Pause / Resume pill on the right. */
-    private View header(String title, String subtitle) {
-        LinearLayout top = Ui.hbox(this);
-        LinearLayout texts = Ui.vbox(this);
-        TextView t = Ui.title(this, title, 32, Ui.INK);
-        t.setMaxLines(1);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        texts.addView(t);
-        if (subtitle != null) {
-            TextView s = Ui.text(this, subtitle, 14, Ui.SUB, Ui.MEDIUM);
-            s.setMaxLines(2);
-            texts.addView(s);
-        }
-        top.addView(texts, Ui.weight(1));
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
-        pl.leftMargin = Ui.dp(this, 12);
-        top.addView(PauseUi.pill(this, rerender), pl);
-        return top;
-    }
-
     /** Sets a big number, shrinking it so it always fits the width of the phone. */
     private void setBig(TextView t, String s) {
         if (!s.contentEquals(t.getText())) t.setText(s);
@@ -191,15 +193,92 @@ public class MainActivity extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Math.max(28, size));
     }
 
-    // ---------------- First run ----------------
+    /** Page title with the date (or a status) under it, and the Pause / Resume pill on the right when Time is on. */
+    private View header(String title, String subtitle, boolean pausePill) {
+        LinearLayout top = Ui.hbox(this);
+        LinearLayout texts = Ui.vbox(this);
+        TextView t = Ui.title(this, title, 32, Ui.INK);
+        t.setMaxLines(1);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        texts.addView(t);
+        if (subtitle != null) {
+            TextView s = Ui.text(this, subtitle, 14, Ui.SUB, Ui.MEDIUM);
+            s.setMaxLines(2);
+            texts.addView(s);
+        }
+        top.addView(texts, Ui.weight(1));
+        if (pausePill && p.timeOn()) {
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
+            pl.leftMargin = Ui.dp(this, 12);
+            top.addView(PauseUi.pill(this, rerender), pl);
+        }
+        return top;
+    }
+
+    private String today() { return new SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(new Date()); }
+
+    /** Small coloured mark and name of a part, e.g. the orange clock and "Time". */
+    private View partTag(int kind) {
+        LinearLayout row = Ui.hbox(this);
+        View icon = PartIcon.view(this, kind, 22);
+        row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+        TextView t = Ui.text(this, kind == PartIcon.TIME ? "Time" : "Scroll", 14, PartIcon.color(kind), Ui.BOLD);
+        t.setPadding(Ui.dp(this, 8), 0, 0, 0);
+        row.addView(t);
+        return row;
+    }
+
+    /** Section heading in Settings with the part's colour dot. */
+    private View sectionLabel(String s, int color) {
+        LinearLayout row = Ui.hbox(this);
+        View dot = new View(this);
+        dot.setBackground(Ui.round(color, Ui.dp(this, 4)));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8));
+        dl.rightMargin = Ui.dp(this, 8);
+        row.addView(dot, dl);
+        row.addView(label(s));
+        return row;
+    }
+
+    // ---------------- Setup ----------------
+
+    private static boolean has(int[] flow, int step) {
+        for (int s : flow) if (s == step) return true;
+        return false;
+    }
+
+    /** Sets up one part later, from its tab: just that part's two steps. */
+    private void startFlow(int part) {
+        flow = part == PartIcon.TIME ? new int[]{TIME_WHEN, TIME_ACCESS} : new int[]{SCROLL_APPS, SCROLL_ACCESS};
+        returnTab = page;
+        go(SETUP + 1);
+    }
+
+    private int partOf(int step) {
+        return step == TIME_WHEN || step == TIME_ACCESS ? PartIcon.TIME : step == CHOOSE ? -1 : PartIcon.SCROLL;
+    }
+
+    /** Last step done: switch on what was set up and show the ready page. */
+    private void finishFlow() {
+        boolean firstRun = !p.setupDone();
+        if (has(flow, TIME_WHEN)) { p.setTimeOn(true); p.setEnabled(true); }
+        else if (firstRun) p.setTimeOn(false);
+        if (has(flow, SCROLL_APPS)) ScrollCount.setTracking(this, true);
+        else if (firstRun) ScrollCount.setTracking(this, false);
+        p.setSetupDone(true);
+        Alarms.reschedule(this);
+        go(SETUP + flow.length + 1);
+    }
 
     private View setup(int step, boolean animate) {
         if (step == 0) return welcome(animate);
-        if (step > SETUP_STEPS) return ready(animate);
+        if (step > flow.length) return ready(animate);
+        final int id = flow[step - 1];
+        final boolean last = step == flow.length;
         ScrollView[] h = new ScrollView[1];
         LinearLayout col = column(h);
 
-        // Back and progress
+        // Back and progress: one segment per step, in the colour of its part
         LinearLayout top = Ui.hbox(this);
         TextView back = Ui.text(this, "‹  Back", 15, Ui.SUB, Ui.MEDIUM);
         back.setMinHeight(Ui.dp(this, 44));
@@ -213,15 +292,16 @@ public class MainActivity extends Activity {
         // A bare spacer must have a fixed height: with wrap_content it grows to the whole screen and
         // pushes the step below the fold (the blank Step 1 seen on a real phone).
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        top.addView(Ui.text(this, "Step " + step + " of " + SETUP_STEPS, 13, Ui.MUTED, Ui.MEDIUM));
+        top.addView(Ui.text(this, "Step " + step + " of " + flow.length, 13, Ui.MUTED, Ui.MEDIUM));
         col.addView(top, Ui.lp(-1, -2));
         gap(col, 8);
         LinearLayout bar = Ui.hbox(this);
-        for (int i = 1; i <= SETUP_STEPS; i++) {
+        for (int i = 1; i <= flow.length; i++) {
             FrameLayout seg = new FrameLayout(this);
             seg.setBackground(Ui.round(Ui.LINE, Ui.dp(this, 2)));
             View fill = new View(this);
-            fill.setBackground(Ui.round(Ui.INK, Ui.dp(this, 2)));
+            int part = partOf(flow[i - 1]);
+            fill.setBackground(Ui.round(part < 0 ? Ui.INK : PartIcon.color(part), Ui.dp(this, 2)));
             seg.addView(fill, new FrameLayout.LayoutParams(-1, -1));
             fill.setVisibility(i <= step ? View.VISIBLE : View.INVISIBLE);
             if (i == step && animate && Ui.motion()) {
@@ -234,29 +314,43 @@ public class MainActivity extends Activity {
             bar.addView(seg, lp);
         }
         col.addView(bar, Ui.lp(-1, -2));
-        gap(col, 32);
+        gap(col, 28);
 
         List<View> parts = new ArrayList<>();
         TextView primary;
         TextView foot;
-        if (step == 1) {
+        View extra = null;
+        int part = partOf(id);
+        if (part >= 0) parts.add(partTag(part));
+        if (id == CHOOSE) {
+            parts.add(Ui.title(this, "What do you want to track?", 34, Ui.INK));
+            parts.add(lead("Pick one or both. Each has its own tab, and you can change this any time."));
+            final View[] cards = new View[2];
+            // A tap changes the steps that follow, so the page is drawn again with the new count.
+            cards[0] = option(PartIcon.TIME, "Time", "Every 15 minutes your phone buzzes for 2 seconds and asks what you just did. You write one line and rate it.",
+                    new Runnable() { @Override public void run() { wantTime = !wantTime; buildFlow(); render(); } });
+            cards[1] = option(PartIcon.SCROLL, "Scroll", "Counts the reels, posts, stories, Shorts and pins you scroll on Instagram, YouTube, Snapchat and Pinterest.",
+                    new Runnable() { @Override public void run() { wantScroll = !wantScroll; buildFlow(); render(); } });
+            styleOption(cards[0], PartIcon.TIME, wantTime);
+            styleOption(cards[1], PartIcon.SCROLL, wantScroll);
+            LinearLayout both = Ui.vbox(this);
+            both.addView(cards[0], Ui.lp(-1, -2));
+            both.addView(Ui.space(this, 12));
+            both.addView(cards[1], Ui.lp(-1, -2));
+            parts.add(both);
+            foot = Ui.text(this, "Takes about a minute. Nothing leaves your phone.", 13, Ui.MUTED, Ui.REGULAR);
+            primary = Ui.primaryButton(this, "Continue");
+            boolean any = wantTime || wantScroll;
+            primary.setEnabled(any);
+            primary.setAlpha(any ? 1f : 0.35f);
+        } else if (id == TIME_WHEN) {
             final TextView[] summary = new TextView[1];
             settingsUi = new SettingsUi(this, new Runnable() {
                 @Override public void run() { if (summary[0] != null) summary[0].setText(settingsUi.summary()); }
             });
-            parts.add(Ui.title(this, "How often should I check in?", 34, Ui.INK));
-            parts.add(lead("Each time this passes, your phone buzzes and asks what you did. 15 minutes works for most people."));
+            parts.add(Ui.title(this, "How often, and when?", 34, Ui.INK));
+            parts.add(lead("Each time, your phone buzzes for 2 seconds and asks what you did. 15 minutes works for most people."));
             parts.add(settingsUi.intervalPicker());
-            summary[0] = Ui.text(this, settingsUi.summary(), 14, Ui.SUB, Ui.REGULAR);
-            foot = summary[0];
-            primary = Ui.primaryButton(this, "Next");
-        } else if (step == 2) {
-            final TextView[] summary = new TextView[1];
-            settingsUi = new SettingsUi(this, new Runnable() {
-                @Override public void run() { if (summary[0] != null) summary[0].setText(settingsUi.summary()); }
-            });
-            parts.add(Ui.title(this, "When should I ask?", 34, Ui.INK));
-            parts.add(lead("Only inside these hours, on these days. Outside them your phone stays quiet."));
             LinearLayout hours = Ui.vbox(this);
             hours.addView(label("Active hours"));
             hours.addView(Ui.space(this, 12));
@@ -270,18 +364,54 @@ public class MainActivity extends Activity {
             summary[0] = Ui.text(this, settingsUi.summary(), 14, Ui.SUB, Ui.REGULAR);
             foot = summary[0];
             primary = Ui.primaryButton(this, "Next");
-        } else {
+        } else if (id == TIME_ACCESS) {
             settingsUi = new SettingsUi(this, null);
             parts.add(Ui.title(this, "Let it reach you", 34, Ui.INK));
             parts.add(lead("Allow these so the buzz comes on time, even with the screen off. Each one opens your phone's settings."));
             parts.add(settingsUi.permissionsList());
             foot = Ui.text(this, "You can change any of this later in Settings.", 13, Ui.MUTED, Ui.REGULAR);
-            primary = Ui.primaryButton(this, "Turn it on");
+            primary = Ui.primaryButton(this, last ? "Finish" : "Next");
+        } else if (id == SCROLL_APPS) {
+            settingsUi = new SettingsUi(this, null);
+            parts.add(Ui.title(this, "Which apps should I count?", 34, Ui.INK));
+            parts.add(lead("Each new reel, post, story, Short or pin you scroll past adds one."));
+            parts.add(ScrollUi.appsGroup(this, settingsUi, null));
+            LinearLayout pop = Ui.group(this);
+            pop.addView(ScrollUi.popupRow(this, settingsUi));
+            parts.add(pop);
+            foot = Ui.text(this, "Only these apps. It never reads what's on screen.", 13, Ui.MUTED, Ui.REGULAR);
+            primary = Ui.colorButton(this, "Next", Ui.SCROLL);
+        } else {
+            boolean on = ScrollCount.serviceOn(this);
+            parts.add(Ui.title(this, on ? "The counter is on" : "Turn on the counter", 34, Ui.INK));
+            parts.add(lead(on ? "It's counting from now. Open Instagram, YouTube, Snapchat or Pinterest and it adds up as you scroll."
+                    : "Android only lets an app notice scrolling through Accessibility. You switch it on once, in your phone's settings."));
+            parts.add(ScrollUi.statusRow(this));
+            if (!on) {
+                parts.add(ScrollUi.accessSteps(this));
+                TextView info = Ui.softButton(this, "App info");
+                info.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { ScrollUi.openAppInfo(MainActivity.this); }
+                });
+                parts.add(info);
+            }
+            foot = Ui.text(this, "Counts are close, not exact, and stay on this phone.", 13, Ui.MUTED, Ui.REGULAR);
+            if (on) {
+                primary = Ui.colorButton(this, last ? "Finish" : "Next", Ui.SCROLL);
+            } else {
+                primary = Ui.colorButton(this, "Open settings", Ui.SCROLL);
+                TextView later = Ui.linkButton(this, "Do it later", Ui.SUB);
+                later.setGravity(Gravity.CENTER);
+                later.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { advance(); }
+                });
+                extra = later;
+            }
         }
         for (int i = 0; i < parts.size(); i++) {
             View v = parts.get(i);
             col.addView(v, Ui.lp(-1, -2));
-            if (i < parts.size() - 1) gap(col, i == 0 ? 10 : 28);
+            if (i < parts.size() - 1) gap(col, i == 0 && part >= 0 ? 12 : i <= (part >= 0 ? 1 : 0) ? 10 : 24);
             if (animate) Ui.enter(v, 80 + 70L * i, 16);
         }
         col.addView(Ui.grow(this));
@@ -289,19 +419,81 @@ public class MainActivity extends Activity {
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(0, 0, 0, Ui.dp(this, 12));
         col.addView(foot, Ui.lp(-1, -2));
-        final int next = step + 1;
+        final boolean openSettings = id == SCROLL_ACCESS && !ScrollCount.serviceOn(this);
         primary.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (next > SETUP_STEPS) {
-                    p.setSetupDone(true);
-                    p.setEnabled(true);
-                    Alarms.reschedule(MainActivity.this);
+                if (id == CHOOSE) {
+                    buildFlow();
+                    go(SETUP + 2);
+                } else if (openSettings) {
+                    ScrollUi.openAccessibility(MainActivity.this);
+                } else {
+                    advance();
                 }
-                go(SETUP + next);
             }
         });
         col.addView(primary, Ui.lp(-1, -2));
+        if (extra != null) col.addView(extra, Ui.lpm(this, -1, -2, 0, 4, 0, 0));
         return h[0];
+    }
+
+    /** First-run steps for what is picked on the first step. */
+    private void buildFlow() {
+        List<Integer> f = new ArrayList<>();
+        f.add(CHOOSE);
+        if (wantTime) { f.add(TIME_WHEN); f.add(TIME_ACCESS); }
+        if (wantScroll) { f.add(SCROLL_APPS); f.add(SCROLL_ACCESS); }
+        flow = new int[f.size()];
+        for (int i = 0; i < flow.length; i++) flow[i] = f.get(i);
+    }
+
+    /** Next step, or finish after the last one. */
+    private void advance() {
+        int step = page - SETUP;
+        if (step >= flow.length) finishFlow();
+        else go(page + 1);
+    }
+
+    /** A big selectable card for one part on the "What do you want to track?" step. */
+    private View option(int kind, String name, String desc, final Runnable toggle) {
+        LinearLayout card = Ui.hbox(this);
+        card.setGravity(Gravity.TOP);
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
+        View icon = PartIcon.view(this, kind, 44);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
+        il.rightMargin = Ui.dp(this, 14);
+        card.addView(icon, il);
+        LinearLayout texts = Ui.vbox(this);
+        texts.addView(Ui.title(this, name, 20, Ui.INK));
+        TextView d = Ui.text(this, desc, 14, Ui.SUB, Ui.REGULAR);
+        d.setLineSpacing(0, 1.1f);
+        d.setPadding(0, Ui.dp(this, 4), 0, 0);
+        texts.addView(d);
+        card.addView(texts, Ui.weight(1));
+        TextView check = Ui.text(this, "", 14, 0xFFFFFFFF, Ui.BOLD);
+        check.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
+        cl.leftMargin = Ui.dp(this, 10);
+        card.addView(check, cl);
+        card.setTag(check);
+        card.setClickable(true);
+        card.setFocusable(true);
+        Ui.pressable(card);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggle.run(); }
+        });
+        return card;
+    }
+
+    private void styleOption(View card, int kind, boolean on) {
+        int color = PartIcon.color(kind);
+        card.setBackground(Ui.ripple(Ui.roundStroke(Ui.SURFACE, Ui.dp(this, 22), Ui.dp(this, on ? 2 : 1), on ? color : Ui.LINE), Ui.dp(this, 22)));
+        TextView check = (TextView) card.getTag();
+        check.setText(on ? "✓" : "");
+        check.setBackground(on ? Ui.round(color, Ui.dp(this, 13)) : Ui.roundStroke(0x00000000, Ui.dp(this, 13), Ui.dp(this, 2), Ui.STROKE));
+        card.setSelected(on);
+        String name = kind == PartIcon.TIME ? "Time" : "Scroll";
+        card.setContentDescription(name + (on ? ", picked" : ", not picked"));
     }
 
     private TextView lead(String s) {
@@ -310,29 +502,35 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    /** First screen: what the app does, with a small live example of a check-in. */
+    /** First screen: the two parts side by side, each with a small live example. */
     private View welcome(boolean animate) {
         ScrollView[] h = new ScrollView[1];
         LinearLayout col = column(h);
-        LogoView logo = new LogoView(this, 56);
+        LogoView logo = new LogoView(this, 48);
         col.addView(logo);
-        gap(col, 28);
-        TextView title = Ui.title(this, "Where did your last 15 minutes go?", Ui.screenWidthDp(this) < 360 ? 32 : 38, Ui.INK);
+        gap(col, 24);
+        TextView title = Ui.title(this, "See where your day goes", Ui.screenWidthDp(this) < 360 ? 32 : 38, Ui.INK);
         col.addView(title);
-        gap(col, 12);
-        TextView body = lead("Every 15 minutes your phone buzzes for 2 seconds and asks one question. Write one honest line. By evening you can see exactly where the day went.");
+        gap(col, 10);
+        TextView body = lead("Two simple tools. Use one or both.");
         col.addView(body);
-        gap(col, 28);
-        View preview = previewCard();
-        col.addView(preview, Ui.lp(-1, -2));
+        gap(col, 24);
+        View time = previewCard();
+        col.addView(time, Ui.lp(-1, -2));
+        gap(col, 12);
+        View scroll = scrollPreview();
+        col.addView(scroll, Ui.lp(-1, -2));
         col.addView(Ui.grow(this));
-        gap(col, 28);
-        TextView start = Ui.primaryButton(this, "Set it up");
+        gap(col, 24);
+        TextView start = Ui.primaryButton(this, "Get started");
         start.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { go(SETUP + 1); }
+            @Override public void onClick(View v) {
+                buildFlow();
+                go(SETUP + 1);
+            }
         });
         col.addView(start, Ui.lp(-1, -2));
-        TextView small = Ui.text(this, "Takes 30 seconds. Nothing leaves your phone.", 13, Ui.MUTED, Ui.REGULAR);
+        TextView small = Ui.text(this, "Takes about a minute. Nothing leaves your phone.", 13, Ui.MUTED, Ui.REGULAR);
         small.setGravity(Gravity.CENTER);
         small.setPadding(0, Ui.dp(this, 12), 0, 0);
         col.addView(small, Ui.lp(-1, -2));
@@ -340,10 +538,43 @@ public class MainActivity extends Activity {
             Ui.pop(logo, 0);
             Ui.enter(title, 120, 18);
             Ui.enter(body, 200, 18);
-            Ui.enter(preview, 300, 24);
-            Ui.enter(start, 420, 12);
+            Ui.enter(time, 280, 24);
+            Ui.enter(scroll, 360, 24);
+            Ui.enter(start, 460, 12);
         }
         return h[0];
+    }
+
+    /** The Scroll example on the welcome screen. */
+    private View scrollPreview() {
+        LinearLayout card = Ui.vbox(this);
+        card.setBackground(Ui.round(Ui.SURFACE, Ui.dp(this, 24)));
+        int pd = Ui.dp(this, 20);
+        card.setPadding(pd, Ui.dp(this, 18), pd, pd);
+        card.addView(partTag(PartIcon.SCROLL));
+        LinearLayout row = Ui.hbox(this);
+        row.setGravity(Gravity.BOTTOM);
+        TextView n = Ui.title(this, "64", 44, Ui.INK);
+        n.setIncludeFontPadding(false);
+        n.setLetterSpacing(-0.04f);
+        row.addView(n);
+        TextView w = Ui.text(this, "scrolled today", 15, Ui.SUB, Ui.REGULAR);
+        w.setPadding(Ui.dp(this, 10), 0, 0, Ui.dp(this, 6));
+        row.addView(w, Ui.weight(1));
+        card.addView(row, Ui.lpm(this, -1, -2, 0, 12, 0, 12));
+        LinearLayout apps = Ui.hbox(this);
+        int[] counts = {41, 12, 6, 5};
+        for (int i = 0; i < ScrollCount.APPS.length; i++) {
+            LinearLayout one = Ui.hbox(this);
+            one.addView(ScrollUi.badge(this, ScrollCount.APPS[i], 22), new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+            TextView c = Ui.text(this, String.valueOf(counts[i]), 14, Ui.INK, Ui.MEDIUM);
+            c.setPadding(Ui.dp(this, 6), 0, 0, 0);
+            one.addView(c);
+            apps.addView(one, Ui.weight(1));
+        }
+        card.addView(apps, Ui.lp(-1, -2));
+        card.setContentDescription("Example: 64 scrolled today. Instagram 41, YouTube 12, Snapchat 6, Pinterest 5");
+        return card;
     }
 
     private View previewCard() {
@@ -352,15 +583,10 @@ public class MainActivity extends Activity {
         int pd = Ui.dp(this, 20);
         card.setPadding(pd, pd, pd, pd);
         LinearLayout head = Ui.hbox(this);
-        View dot = new View(this);
-        dot.setBackground(Ui.round(Ui.ACCENT, Ui.dp(this, 4)));
-        head.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8)));
-        TextView when = Ui.text(this, "4:15 to 4:30 PM", 13, Ui.DARK_SUB, Ui.MEDIUM);
-        when.setPadding(Ui.dp(this, 8), 0, 0, 0);
-        head.addView(when, Ui.weight(1));
-        head.addView(Ui.text(this, "Example", 12, Ui.DARK_SUB, Ui.REGULAR));
+        head.addView(partTag(PartIcon.TIME), Ui.weight(1));
+        head.addView(Ui.text(this, "4:15 to 4:30 PM", 13, Ui.DARK_SUB, Ui.MEDIUM));
         card.addView(head, Ui.lp(-1, -2));
-        TextView q = Ui.title(this, "What did you do in the last 15 minutes?", 20, 0xFFFFFFFF);
+        TextView q = Ui.title(this, "What did you do in the last 15 minutes?", 19, 0xFFFFFFFF);
         q.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
         card.addView(q);
         final TextView answer = Ui.text(this, "", 15, 0xFFFFFFFF, Ui.REGULAR);
@@ -390,63 +616,138 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    /** Last screen: when the first buzz comes, with a way to try one right away. */
+    /** Last screen: what was switched on, and where to go next. */
     private View ready(boolean animate) {
         ScrollView[] h = new ScrollView[1];
         LinearLayout col = column(h);
         col.addView(Ui.grow(this));
-        LogoView logo = new LogoView(this, 88);
+        LogoView logo = new LogoView(this, 72);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
         ll.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(logo, ll);
-        gap(col, 28);
+        gap(col, 24);
         TextView title = Ui.title(this, "You're set", 38, Ui.INK);
         title.setGravity(Gravity.CENTER);
         col.addView(title, Ui.lp(-1, -2));
-        gap(col, 10);
-        long next = p.nextAt();
-        String first;
-        if (next <= 0) first = "No active days are picked yet. Choose some in Settings.";
-        else {
-            long now = System.currentTimeMillis();
-            String day = Fmt.sameDayMs(next, now) ? "" : Fmt.sameDayMs(next, Fmt.addDays(Fmt.startOfDay(now), 1)) ? "tomorrow " : Fmt.day(next) + " ";
-            first = "First buzz " + day + "at " + Fmt.time(this, next) + ". When it comes, write one line about the last "
-                    + SettingsUi.intervalText(p.interval()) + ".";
+        gap(col, 24);
+        LinearLayout card = Ui.group(this);
+        final boolean time = has(flow, TIME_WHEN), scroll = has(flow, SCROLL_APPS);
+        if (time) {
+            long next = p.nextAt();
+            String first;
+            if (next <= 0) first = "No active days are picked yet. Choose some in Settings.";
+            else {
+                long now = System.currentTimeMillis();
+                String day = Fmt.sameDayMs(next, now) ? "" : Fmt.sameDayMs(next, Fmt.addDays(Fmt.startOfDay(now), 1)) ? "tomorrow " : Fmt.day(next) + " ";
+                first = "First buzz " + day + "at " + Fmt.time(this, next) + ", then every " + SettingsUi.intervalText(p.interval()) + ".";
+            }
+            card.addView(readyRow(PartIcon.TIME, first));
         }
-        TextView body = lead(first);
-        body.setGravity(Gravity.CENTER);
-        col.addView(body, Ui.lp(-1, -2));
+        if (scroll) {
+            if (time) card.addView(Ui.divider(this, Ui.LINE_SOFT));
+            card.addView(readyRow(PartIcon.SCROLL, ScrollCount.serviceOn(this)
+                    ? "Counting " + ScrollCount.appsOnText(this) + "."
+                    : "Turn on the counter from the Scroll tab when you're ready."));
+        }
+        col.addView(card, Ui.lp(-1, -2));
         col.addView(Ui.grow(this));
         gap(col, 28);
-        TextView today = Ui.primaryButton(this, "Go to Today");
-        today.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { go(TAB_TODAY); }
+        TextView go = Ui.primaryButton(this, "Start");
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { go(time ? TAB_TIME : TAB_SCROLL); }
         });
-        col.addView(today, Ui.lp(-1, -2));
-        gap(col, 10);
-        TextView test = Ui.softButton(this, "Try one now");
-        test.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                sendBroadcast(new Intent(MainActivity.this, AlarmReceiver.class).setAction(AlarmReceiver.ACTION_TEST));
-                go(TAB_TODAY);
-            }
-        });
-        col.addView(test, Ui.lp(-1, -2));
+        col.addView(go, Ui.lp(-1, -2));
+        TextView test = null;
+        if (time) {
+            gap(col, 10);
+            test = Ui.softButton(this, "Try a check-in now");
+            test.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    sendBroadcast(new Intent(MainActivity.this, AlarmReceiver.class).setAction(AlarmReceiver.ACTION_TEST));
+                    go(TAB_TIME);
+                }
+            });
+            col.addView(test, Ui.lp(-1, -2));
+        }
         if (animate) {
             Ui.pop(logo, 60);
-            Ui.enter(title, 260, 16);
-            Ui.enter(body, 340, 16);
-            Ui.enter(today, 460, 10);
-            Ui.enter(test, 520, 10);
+            Ui.enter(title, 220, 16);
+            Ui.enter(card, 320, 16);
+            Ui.enter(go, 440, 10);
+            if (test != null) Ui.enter(test, 500, 10);
         }
         return h[0];
     }
 
-    // ---------------- Today ----------------
+    private View readyRow(int kind, String text) {
+        LinearLayout row = Ui.hbox(this);
+        row.setGravity(Gravity.TOP);
+        row.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36));
+        il.rightMargin = Ui.dp(this, 14);
+        row.addView(PartIcon.view(this, kind, 36), il);
+        LinearLayout texts = Ui.vbox(this);
+        texts.addView(Ui.text(this, kind == PartIcon.TIME ? "Time" : "Scroll", 16, Ui.INK, Ui.BOLD));
+        TextView t = Ui.text(this, text, 15, Ui.SUB, Ui.REGULAR);
+        t.setPadding(0, Ui.dp(this, 2), 0, 0);
+        texts.addView(t);
+        row.addView(texts, Ui.weight(1));
+        return row;
+    }
 
-    private View today(boolean animate) {
+    // ---------------- Time tab ----------------
+
+    private View timeTab(boolean animate) {
         ScrollView[] h = new ScrollView[1];
         LinearLayout col = column(h);
+        List<View> anim = new ArrayList<>();
+        col.addView(header("Time", today(), true), Ui.lp(-1, -2));
+        gap(col, 20);
+        if (!p.timeOn()) {
+            View card = offCard(PartIcon.TIME, "Not set up", "Check in every 15 minutes",
+                    "Your phone buzzes for 2 seconds and asks what you just did. One honest line each time shows where the day went.",
+                    "Set up Time", new Runnable() { @Override public void run() { startFlow(PartIcon.TIME); } });
+            col.addView(card, Ui.lp(-1, -2));
+            if (animate) Ui.enter(card, 60, 12);
+            return h[0];
+        }
+        LinearLayout seg = Ui.hbox(this);
+        seg.setBackground(Ui.round(Ui.TRACK, Ui.dp(this, 999)));
+        seg.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+        seg.addView(segButton("Today", !timeHistory, new Runnable() { @Override public void run() { timeHistory = false; render(); } }), new LinearLayout.LayoutParams(0, -2, 1));
+        seg.addView(segButton("History", timeHistory, new Runnable() { @Override public void run() { timeHistory = true; render(); } }), new LinearLayout.LayoutParams(0, -2, 1));
+        col.addView(seg, Ui.lp(-1, -2));
+        gap(col, 24);
+        if (timeHistory) history(col);
+        else todayBody(col, anim);
+        if (animate) for (int i = 0; i < anim.size(); i++) Ui.enter(anim.get(i), 40L * i, 12);
+        return h[0];
+    }
+
+    /** A part that isn't set up yet: its mark, what it does, and one button. */
+    private View offCard(int kind, String tag, String title, String body, String button, final Runnable action) {
+        LinearLayout card = Ui.vbox(this);
+        card.setBackground(Ui.round(Ui.SURFACE, Ui.dp(this, 24)));
+        int pd = Ui.dp(this, 22);
+        card.setPadding(pd, pd, pd, pd);
+        card.addView(PartIcon.view(this, kind, 48));
+        card.addView(Ui.space(this, 18));
+        card.addView(Ui.label(this, tag, PartIcon.color(kind)));
+        card.addView(Ui.space(this, 6));
+        card.addView(Ui.title(this, title, 28, Ui.INK));
+        TextView sub = Ui.text(this, body, 15, Ui.SUB, Ui.REGULAR);
+        sub.setLineSpacing(0, 1.1f);
+        sub.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 22));
+        card.addView(sub);
+        TextView b = kind == PartIcon.TIME ? Ui.primaryButton(this, button) : Ui.colorButton(this, button, Ui.SCROLL);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { action.run(); }
+        });
+        card.addView(b, Ui.lp(-1, -2));
+        return card;
+    }
+
+    private void todayBody(LinearLayout col, List<View> anim) {
         long now = System.currentTimeMillis();
         Db db = Db.get(this);
         final Db.Entry pending = db.latestPending();
@@ -454,11 +755,6 @@ public class MainActivity extends Activity {
         List<Db.Entry> todays = db.range(sod, Fmt.addDays(sod, 1));
         Stats.Day d = Stats.day(todays);
         boolean paused = p.paused();
-        List<View> anim = new ArrayList<>();
-
-        String date = new SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(new Date(now));
-        col.addView(header("Today", date), Ui.lp(-1, -2));
-        gap(col, 24);
 
         if (pending != null) {
             View card = pendingCard(pending);
@@ -528,10 +824,7 @@ public class MainActivity extends Activity {
         anim.add(log);
         gap(col, 16);
 
-        View scroll = ScrollUi.todayCard(this);
-        col.addView(scroll, Ui.lp(-1, -2));
-        anim.add(scroll);
-        gap(col, 24);
+        gap(col, 8);
 
         List<Db.Entry> rows = new ArrayList<>();
         for (Db.Entry e : todays) if (pending == null || e.id != pending.id) rows.add(e);
@@ -559,8 +852,6 @@ public class MainActivity extends Activity {
             hint.setPadding(0, Ui.dp(this, 20), 0, 0);
             col.addView(hint, Ui.lp(-1, -2));
         }
-        if (animate) for (int i = 0; i < anim.size(); i++) Ui.enter(anim.get(i), 40L * i, 12);
-        return h[0];
     }
 
     private LinearLayout.LayoutParams tileLp(boolean gapLeft) {
@@ -725,26 +1016,24 @@ public class MainActivity extends Activity {
         return wrap;
     }
 
-    // ---------------- History ----------------
+    // ---------------- History (inside the Time tab) ----------------
 
-    private View history() {
-        ScrollView[] h = new ScrollView[1];
-        LinearLayout col = column(h);
+    private void history(LinearLayout col) {
         long now = System.currentTimeMillis();
         long sod = Fmt.startOfDay(now);
         Db db = Db.get(this);
         final int days = monthView ? 30 : 7;
 
-        col.addView(header("History", monthView ? "Last 30 days" : "Last 7 days"), Ui.lp(-1, -2));
-        gap(col, 20);
-        LinearLayout seg = Ui.hbox(this);
-        seg.setBackground(Ui.round(Ui.TRACK, Ui.dp(this, 999)));
-        seg.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        seg.addView(segButton("Week", !monthView), new LinearLayout.LayoutParams(0, -2, 1));
-        seg.addView(segButton("Month", monthView), new LinearLayout.LayoutParams(0, -2, 1));
-        col.addView(seg, Ui.lp(-1, -2));
-        gap(col, 24);
-
+        LinearLayout range0 = Ui.hbox(this);
+        range0.addView(label(monthView ? "Last 30 days" : "Last 7 days"), Ui.weight(1));
+        TextView toggle = Ui.linkButton(this, monthView ? "Show 7 days" : "Show 30 days", Ui.INK);
+        toggle.setTextSize(14);
+        toggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { monthView = !monthView; render(); }
+        });
+        range0.addView(toggle);
+        col.addView(range0, Ui.lp(-1, -2));
+        gap(col, 8);
         List<Db.Entry> range = db.range(Fmt.addDays(sod, -(days - 1)), Fmt.addDays(sod, 1));
         Stats.Day all = Stats.day(range);
         LinearLayout nums = Ui.hbox(this);
@@ -807,20 +1096,19 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { shareCsv(); }
         });
         col.addView(export);
-        return h[0];
     }
 
-    private TextView segButton(String label, boolean sel) {
+    private TextView segButton(String label, boolean sel, final Runnable pick) {
         TextView t = Ui.text(this, label, 14, sel ? Ui.INK : Ui.SUB, sel ? Ui.BOLD : Ui.MEDIUM);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(Ui.dp(this, 36));
         t.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
         t.setBackground(sel ? Ui.round(Ui.SURFACE, Ui.dp(this, 999)) : null);
-        final boolean month = label.equals("Month");
         t.setClickable(true);
         t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { monthView = month; render(); }
+            @Override public void onClick(View v) { if (!v.isSelected()) pick.run(); }
         });
+        t.setSelected(sel);
         return t;
     }
 
@@ -871,55 +1159,94 @@ public class MainActivity extends Activity {
         startActivity(Intent.createChooser(i, "Export history"));
     }
 
+    // ---------------- Scroll tab ----------------
+
+    private View scrollTab(boolean animate) {
+        ScrollView[] h = new ScrollView[1];
+        LinearLayout col = column(h);
+        List<View> anim = new ArrayList<>();
+        col.addView(header("Scroll", today(), false), Ui.lp(-1, -2));
+        gap(col, 24);
+        ScrollUi.body(this, col, anim, new Runnable() {
+            @Override public void run() {
+                if (ScrollCount.tracking(MainActivity.this)) ScrollUi.howTo(MainActivity.this);
+                else startFlow(PartIcon.SCROLL);
+            }
+        }, new Runnable() {
+            @Override public void run() { go(TAB_SETTINGS); }
+        });
+        if (animate) for (int i = 0; i < anim.size(); i++) Ui.enter(anim.get(i), 50L * i, 12);
+        return h[0];
+    }
+
     // ---------------- Settings ----------------
 
     private View settings() {
         ScrollView[] h = new ScrollView[1];
         LinearLayout col = column(h);
         settingsUi = new SettingsUi(this, null);
-        col.addView(header("Settings", PauseUi.shortStatus(this, p)), Ui.lp(-1, -2));
+        col.addView(header("Settings", p.timeOn() ? PauseUi.shortStatus(this, p) : "Time check-ins are off", true), Ui.lp(-1, -2));
         gap(col, 24);
-        col.addView(label("Schedule"));
+
+        // Time
+        col.addView(sectionLabel("Time check-ins", Ui.ACCENT));
         gap(col, 8);
-        col.addView(settingsUi.scheduleGroup(), Ui.lp(-1, -2));
-        gap(col, 24);
-        col.addView(label("Alert"));
+        LinearLayout tg = Ui.group(this);
+        tg.addView(settingsUi.switchRow("Check-ins", p.timeOn() ? "A buzz asks what you did" : "Off. No buzzes.", p.timeOn(),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                        p.setTimeOn(v);
+                        if (v) p.setEnabled(true);
+                        Alarms.reschedule(MainActivity.this);
+                        render();
+                    }
+                }));
+        col.addView(tg, Ui.lp(-1, -2));
+        if (p.timeOn()) {
+            gap(col, 12);
+            col.addView(settingsUi.scheduleGroup(), Ui.lp(-1, -2));
+            gap(col, 12);
+            col.addView(settingsUi.alertGroup(), Ui.lp(-1, -2));
+        }
+        gap(col, 28);
+
+        // Scroll
+        col.addView(sectionLabel("Scroll tracking", Ui.SCROLL));
         gap(col, 8);
-        col.addView(settingsUi.alertGroup(), Ui.lp(-1, -2));
-        gap(col, 24);
-        col.addView(label("Reels and Shorts"));
-        gap(col, 8);
-        col.addView(ScrollUi.settingsGroup(this, settingsUi), Ui.lp(-1, -2));
-        gap(col, 24);
-        col.addView(label("Phone access"));
+        col.addView(ScrollUi.settingsGroup(this, settingsUi, rerender), Ui.lp(-1, -2));
+        gap(col, 28);
+
+        col.addView(sectionLabel("Phone access", Ui.INK));
         gap(col, 8);
         col.addView(settingsUi.accessGroup(), Ui.lp(-1, -2));
-        gap(col, 24);
-        col.addView(label("Your data"));
+        gap(col, 28);
+        col.addView(sectionLabel("Your data", Ui.INK));
         gap(col, 8);
         LinearLayout data = Ui.group(this);
-        TextView test = Ui.linkButton(this, "Send a test check-in now", Ui.INK);
-        test.setMinHeight(Ui.dp(this, 56));
-        test.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                sendBroadcast(new Intent(MainActivity.this, AlarmReceiver.class).setAction(AlarmReceiver.ACTION_TEST));
-            }
-        });
-        data.addView(test);
-        data.addView(Ui.divider(this, Ui.LINE_SOFT));
-        TextView export = Ui.linkButton(this, "Export as CSV", Ui.INK);
+        if (p.timeOn()) {
+            TextView test = Ui.linkButton(this, "Send a test check-in now", Ui.INK);
+            test.setMinHeight(Ui.dp(this, 56));
+            test.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    sendBroadcast(new Intent(MainActivity.this, AlarmReceiver.class).setAction(AlarmReceiver.ACTION_TEST));
+                }
+            });
+            data.addView(test);
+            data.addView(Ui.divider(this, Ui.LINE_SOFT));
+        }
+        TextView export = Ui.linkButton(this, "Export check-ins as CSV", Ui.INK);
         export.setMinHeight(Ui.dp(this, 56));
         export.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { shareCsv(); }
         });
         data.addView(export);
         data.addView(Ui.divider(this, Ui.LINE_SOFT));
-        TextView clear = Ui.linkButton(this, "Delete all history", Ui.RED);
+        TextView clear = Ui.linkButton(this, "Delete all check-ins", Ui.RED);
         clear.setMinHeight(Ui.dp(this, 56));
         clear.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                        .setTitle("Delete all history?")
+                        .setTitle("Delete all check-ins?")
                         .setMessage("Every check-in and note is removed from this phone. This can't be undone.")
                         .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
                             @Override public void onClick(DialogInterface d, int w) { Db.get(MainActivity.this).clearAll(); render(); }
@@ -945,7 +1272,8 @@ public class MainActivity extends Activity {
         LinearLayout row = Ui.hbox(this);
         int side = Ui.dp(this, 12);
         row.setPadding(side, Ui.dp(this, 6), side, Ui.dp(this, 10));
-        String[] labels = {"Today", "History", "Settings"};
+        String[] labels = {"Time", "Scroll", "Settings"};
+        int[] colors = {Ui.ACCENT, Ui.SCROLL, Ui.INK};
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             LinearLayout item = Ui.vbox(this);
@@ -959,7 +1287,7 @@ public class MainActivity extends Activity {
             tl.gravity = Gravity.CENTER_HORIZONTAL;
             item.addView(t, tl);
             View dot = new View(this);
-            dot.setBackground(Ui.round(Ui.ACCENT, Ui.dp(this, 3)));
+            dot.setBackground(Ui.round(colors[i], Ui.dp(this, 3)));
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(this, 6), Ui.dp(this, 6));
             dlp.topMargin = Ui.dp(this, 6);
             dlp.gravity = Gravity.CENTER_HORIZONTAL;

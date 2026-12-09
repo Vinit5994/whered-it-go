@@ -23,7 +23,7 @@ public final class Alarms {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         PendingIntent old = ringIntent(c, 0, PendingIntent.FLAG_NO_CREATE);
         if (old != null) { am.cancel(old); old.cancel(); }
-        if (!p.enabled() || !p.setupDone()) { p.setNextAt(-1); return; }
+        if (!p.timeOn() || !p.enabled() || !p.setupDone()) { p.setNextAt(-1); return; }
 
         // A timed pause skips every slot before it ends.
         if (p.pausedUntil() > after) after = p.pausedUntil() - 1;

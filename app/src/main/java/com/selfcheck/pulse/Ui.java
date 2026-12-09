@@ -38,6 +38,9 @@ public final class Ui {
     public static final int ACCENT = 0xFFFF5B2E;
     public static final int GREEN = 0xFF1F9D6B;
     public static final int RED = 0xFFC4361B;
+    /** The Scroll part's colour, so it never looks like the Time part (orange). */
+    public static final int SCROLL = 0xFF4F46E5;
+    public static final int SCROLL_SOFT = 0xFFE8E7FB;
 
     // The dark check-in screen
     public static final int DARK = 0xFF111111;
@@ -152,6 +155,9 @@ public final class Ui {
 
     /** Solid black pill, the one main action on a light screen. */
     public static TextView primaryButton(Context c, String label) { return pill(c, label, INK, 0xFFFFFFFF, 0, 56, 17); }
+
+    /** Solid pill in a part's colour (indigo for Scroll). */
+    public static TextView colorButton(Context c, String label, int color) { return pill(c, label, color, 0xFFFFFFFF, 0, 56, 17); }
 
     /** Orange pill used on the dark check-in screen. */
     public static TextView accentButton(Context c, String label) { return pill(c, label, ACCENT, INK, 0, 56, 17); }
