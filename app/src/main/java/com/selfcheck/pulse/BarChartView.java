@@ -92,7 +92,7 @@ public class BarChartView extends View {
                     bar.setShader(new android.graphics.LinearGradient(0, r.top, 0, r.bottom, accent, to, android.graphics.Shader.TileMode.CLAMP));
                 } else {
                     bar.setShader(null);
-                    bar.setColor(0xFF2C2C32);
+                    bar.setColor(Ui.TRACK);
                 }
                 c.drawRoundRect(r, rad, rad, bar);
                 val.setColor(i == highlight ? Ui.INK : Ui.MUTED);

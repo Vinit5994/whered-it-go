@@ -21,44 +21,46 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The look: a near-black page, warm white type, an editorial serif for headlines and big numbers,
+ * The look: warm paper, white cards, near-black type, an editorial serif for headlines and big numbers,
  * and one glowing colour per part (ember for Time, violet for Scroll).
  */
 public final class Ui {
     private Ui() {}
 
-    // Page and surfaces
-    public static final int BG = 0xFF0B0B0D;
-    public static final int SURFACE = 0xFF151518;
-    public static final int SURFACE_2 = 0xFF1C1C20;
-    /** Bottom sheets sit a step above the page. */
-    public static final int SHEET = 0xFF111114;
-    public static final int INK = 0xFFF5F2EC;
-    /** Text on an INK (warm white) fill. */
-    public static final int ON_INK = 0xFF0B0B0D;
-    public static final int SUB = 0xFFAEABA5;
-    public static final int MUTED = 0xFF77746F;
-    public static final int LINE = 0xFF27272C;
-    public static final int LINE_SOFT = 0xFF202024;
-    public static final int STROKE = 0xFF34343A;
-    public static final int MID = 0xFF4A4A50;
-    public static final int TRACK = 0xFF1C1C20;
+    // Page and surfaces: warm paper, white cards, near-black type
+    public static final int BG = 0xFFF6F3EE;
+    public static final int SURFACE = 0xFFFFFFFF;
+    public static final int SURFACE_2 = 0xFFF0ECE5;
+    /** Bottom sheets are plain white over the paper. */
+    public static final int SHEET = 0xFFFFFFFF;
+    public static final int INK = 0xFF141317;
+    /** Text on an INK (near-black) fill. */
+    public static final int ON_INK = 0xFFFFFFFF;
+    public static final int SUB = 0xFF5E5A54;
+    public static final int MUTED = 0xFF948F87;
+    public static final int LINE = 0xFFEAE5DD;
+    public static final int LINE_SOFT = 0xFFF1EDE6;
+    public static final int STROKE = 0xFFE0D9CF;
+    public static final int MID = 0xFFD3CCC1;
+    public static final int TRACK = 0xFFEFEAE2;
     /** Time: ember, glowing into rose. */
-    public static final int ACCENT = 0xFFFF6B3D;
-    public static final int ACCENT_2 = 0xFFFF3D77;
-    public static final int GREEN = 0xFF41D99A;
-    public static final int RED = 0xFFFF5A4E;
+    public static final int ACCENT = 0xFFFF5A2C;
+    public static final int ACCENT_2 = 0xFFF2316B;
+    /** A whisper of ember for tinted cards. */
+    public static final int ACCENT_SOFT = 0xFFFFF0E9;
+    public static final int GREEN = 0xFF12A26B;
+    public static final int RED = 0xFFE5483B;
     /** Scroll: violet, glowing into blue, so it never looks like the Time part. */
-    public static final int SCROLL = 0xFF8D7BFF;
-    public static final int SCROLL_2 = 0xFF4C7DFF;
-    public static final int SCROLL_SOFT = 0xFF1D1A33;
+    public static final int SCROLL = 0xFF6E5BFF;
+    public static final int SCROLL_2 = 0xFF3A6CFF;
+    public static final int SCROLL_SOFT = 0xFFF0EEFF;
 
-    // The check-in screen (the same night look, one step darker)
-    public static final int DARK = 0xFF070708;
-    public static final int DARK_FIELD = 0xFF151518;
-    public static final int DARK_LINE = 0xFF2E2E33;
-    public static final int DARK_SUB = 0xFFA3A09A;
-    public static final int DARK_SOFT = 0xFFD9D6D0;
+    // The check-in screen and pop-ups use the same paper look.
+    public static final int DARK = 0xFFF6F3EE;
+    public static final int DARK_FIELD = 0xFFFFFFFF;
+    public static final int DARK_LINE = 0xFFE0D9CF;
+    public static final int DARK_SUB = 0xFF6E6A63;
+    public static final int DARK_SOFT = 0xFF3A3733;
 
     public static final String APP_NAME = "Where'd It Go?";
 
@@ -107,7 +109,7 @@ public final class Ui {
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, round(0xFFFFFFFF, radiusPx));
     }
 
-    public static Drawable ripple(Drawable content, float radiusPx) { return ripple(content, radiusPx, 0x1FFFFFFF); }
+    public static Drawable ripple(Drawable content, float radiusPx) { return ripple(content, radiusPx, 0x14000000); }
 
     /** Left-to-right gradient fill, for a part's glowing buttons and bars. */
     public static GradientDrawable gradient(int from, int to, float radiusPx) {
@@ -148,10 +150,18 @@ public final class Ui {
     /** Big figure in the serif (a countdown, a count). */
     public static TextView figure(Context c, CharSequence s, float sp, int color) {
         TextView t = text(c, s, sp, color, SERIF);
+        styleFigure(t, sp, color);
+        return t;
+    }
+
+    /** The big-number look on any text view (used for the rolling countdown too). */
+    public static void styleFigure(TextView t, float sp, int color) {
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        t.setTypeface(SERIF);
         t.setLetterSpacing(-0.02f);
         t.setIncludeFontPadding(false);
         t.setMaxLines(1);
-        return t;
     }
 
     /** Turns *word* into an italic span in the serif. */
@@ -231,14 +241,14 @@ public final class Ui {
         b.setMinHeight(dp(c, heightDp));
         b.setPadding(dp(c, 20), 0, dp(c, 20), 0);
         GradientDrawable shape = stroke == 0 ? round(bg, dp(c, 999)) : roundStroke(bg, dp(c, 999), dp(c, 1), stroke);
-        b.setBackground(ripple(shape, dp(c, 999), fg == ON_INK ? 0x22000000 : 0x33FFFFFF));
+        b.setBackground(ripple(shape, dp(c, 999), (bg & 0xFF000000) == 0 ? 0x14000000 : 0x33FFFFFF));
         b.setClickable(true);
         b.setFocusable(true);
         pressable(b);
         return b;
     }
 
-    /** Warm white pill, the one main action on a screen. */
+    /** Near-black pill, the one main action on a screen. */
     public static TextView primaryButton(Context c, String label) { return pill(c, label, INK, ON_INK, 0, 58, 16); }
 
     /** Glowing gradient pill in a part's colours (violet for Scroll, ember for Time). */
@@ -285,7 +295,7 @@ public final class Ui {
         Context c = t.getContext();
         t.setSelected(selected);
         if (selected) {
-            t.setBackground(ripple(round(INK, dp(c, 999)), dp(c, 999), 0x22000000));
+            t.setBackground(ripple(round(INK, dp(c, 999)), dp(c, 999), 0x33FFFFFF));
             t.setTextColor(ON_INK);
         } else {
             t.setBackground(ripple(roundStroke(0x00000000, dp(c, 999), dp(c, 1), STROKE), dp(c, 999)));
@@ -299,7 +309,7 @@ public final class Ui {
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(c, 40));
         t.setPadding(dp(c, 14), 0, dp(c, 14), 0);
-        t.setBackground(ripple(roundStroke(0x00000000, dp(c, 999), dp(c, 1), DARK_LINE), dp(c, 999), 0x33FFFFFF));
+        t.setBackground(ripple(roundStroke(0x00000000, dp(c, 999), dp(c, 1), DARK_LINE), dp(c, 999), 0x14000000));
         t.setClickable(true);
         t.setFocusable(true);
         return t;
@@ -384,6 +394,79 @@ public final class Ui {
         v.setAlpha(0f);
         v.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(delayMs).setDuration(520)
                 .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+    }
+
+    /** Counts a big number up from zero to its value, fast at first and settling softly. */
+    public static void countUp(final TextView t, final int to, long delayMs) {
+        if (!motion() || to <= 0) return;
+        final CharSequence end = t.getText();
+        t.setText("0");
+        ValueAnimator a = ValueAnimator.ofInt(0, to);
+        a.setDuration(Math.min(1400, 600 + to * 6L));
+        a.setStartDelay(delayMs);
+        a.setInterpolator(new DecelerateInterpolator(2.2f));
+        a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator v) {
+                int n = (Integer) v.getAnimatedValue();
+                t.setText(n >= to ? end : String.valueOf(n));
+            }
+        });
+        a.start();
+    }
+
+    /** One word of a headline, rising into place and fading in after the word before it. */
+    public static final class RevealSpan extends android.text.style.CharacterStyle implements android.text.style.UpdateAppearance {
+        final int index;
+        final float rise;
+        float at = 1f;
+        RevealSpan(int index, float rise) { this.index = index; this.rise = rise; }
+        @Override public void updateDrawState(android.text.TextPaint tp) {
+            float p = Math.max(0f, Math.min(1f, at - index * 0.14f));
+            p = 1f - (1f - p) * (1f - p) * (1f - p);
+            tp.setAlpha(Math.round(tp.getAlpha() * p));
+            tp.baselineShift += Math.round((1f - p) * rise);
+        }
+    }
+
+    /** Headline words rise in one after another, with the italic word last to land. */
+    public static void reveal(final TextView t, long delayMs) {
+        if (!motion()) return;
+        setReveal(t, 0f);
+        ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
+        final RevealSpan[] spans = ((android.text.Spanned) t.getText()).getSpans(0, t.length(), RevealSpan.class);
+        a.setDuration(700 + 140L * spans.length);
+        a.setStartDelay(delayMs);
+        a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator v) {
+                float f = (Float) v.getAnimatedValue();
+                setReveal(t, f * (1f + 0.14f * spans.length));
+            }
+        });
+        a.start();
+    }
+
+    /** Sets how far a headline's words have risen in: 0 = none, 1 + 0.14 per word = all. For pictures of the motion too. */
+    public static void setReveal(TextView t, float at) {
+        CharSequence cs = t.getText();
+        android.text.Spannable sp;
+        if (cs instanceof android.text.Spannable && ((android.text.Spanned) cs).getSpans(0, cs.length(), RevealSpan.class).length > 0) {
+            sp = (android.text.Spannable) cs;
+        } else {
+            sp = new android.text.SpannableString(cs);
+            float rise = t.getTextSize() * 0.5f;
+            int word = 0, i = 0;
+            String s = cs.toString();
+            while (i < s.length()) {
+                while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+                int st = i;
+                while (i < s.length() && !Character.isWhitespace(s.charAt(i))) i++;
+                if (i > st) sp.setSpan(new RevealSpan(word++, rise), st, i, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            t.setText(sp, TextView.BufferType.SPANNABLE);
+            sp = (android.text.Spannable) t.getText();
+        }
+        for (RevealSpan r : sp.getSpans(0, sp.length(), RevealSpan.class)) r.at = at;
+        t.invalidate();
     }
 
     /** A slow breathing glow for "waiting" dots. */

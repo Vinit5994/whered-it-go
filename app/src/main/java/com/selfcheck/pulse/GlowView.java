@@ -24,10 +24,41 @@ public class GlowView extends View {
         return new float[]{x, y, r, color, strength};
     }
 
+    /** Slow drift of the orbs, in radians; the page breathes while it's open. */
+    private float phase = 0f;
+    private android.animation.ValueAnimator drift;
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (!Ui.motion()) return;
+        drift = android.animation.ValueAnimator.ofFloat(0f, (float) (2 * Math.PI));
+        drift.setDuration(16000);
+        drift.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        drift.setInterpolator(new android.view.animation.LinearInterpolator());
+        drift.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(android.animation.ValueAnimator a) { setPhase((Float) a.getAnimatedValue()); }
+        });
+        drift.start();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (drift != null) drift.cancel();
+        super.onDetachedFromWindow();
+    }
+
+    /** Where the drift is, in radians. For pictures of the motion too. */
+    public void setPhase(float ph) {
+        phase = ph;
+        invalidate();
+    }
+
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
-        for (float[] o : orbs) {
-            float cx = o[0] * w, cy = o[1] * h, r = Math.max(1, o[2] * w);
+        for (int i = 0; i < orbs.length; i++) {
+            float[] o = orbs[i];
+            float dx = (float) Math.sin(phase + i * 1.7f) * 0.07f * w, dy = (float) Math.cos(phase * 1f + i * 2.3f) * 0.04f * h;
+            float cx = o[0] * w + dx, cy = o[1] * h + dy;
+            float r = Math.max(1, o[2] * w * (1f + 0.08f * (float) Math.sin(phase + i)));
             int color = (int) o[3];
             int a = Math.round(255 * o[4]);
             int in = (a << 24) | (color & 0xFFFFFF);

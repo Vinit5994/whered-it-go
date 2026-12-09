@@ -28,6 +28,9 @@ public final class ScrollUi {
 
     // ---------------- Scroll tab ----------------
 
+    /** Count the big number up and grow the bar on this draw (the tab was just opened). */
+    static boolean animate;
+
     /** Fills the Scroll tab below its title: today's total, each app, and the last 7 days. */
     static void body(final Activity a, LinearLayout col, List<View> anim, final Runnable setUp, final Runnable openSettings) {
         long now = System.currentTimeMillis();
@@ -46,6 +49,7 @@ public final class ScrollUi {
         figRow.setGravity(Gravity.BOTTOM);
         TextView big = Ui.figure(a, String.valueOf(today), Ui.screenWidthDp(a) < 360 ? 120 : 150, Ui.INK);
         figRow.addView(big);
+        if (animate) Ui.countUp(big, today, 150);
         TextView unit = Ui.text(a, "scrolled\ntoday", 26, Ui.SUB, Ui.SERIF_ITALIC);
         unit.setLineSpacing(0, 0.85f);
         unit.setPadding(Ui.dp(a, 12), 0, 0, Ui.dp(a, 22));
@@ -60,7 +64,7 @@ public final class ScrollUi {
         else vs = "Same as all of yesterday";
         TextView vsv = Ui.text(a, (trend < 0 ? "↓  " : trend > 0 ? "↑  " : "") + vs, 13, trend < 0 ? Ui.GREEN : trend > 0 ? Ui.RED : Ui.SUB, Ui.MEDIUM);
         if (trend != 0) {
-            vsv.setBackground(Ui.round(trend < 0 ? 0x1F41D99A : 0x1FFF5A4E, Ui.dp(a, 999)));
+            vsv.setBackground(Ui.round(trend < 0 ? 0xFFE4F6EE : 0xFFFDE9E7, Ui.dp(a, 999)));
             vsv.setPadding(Ui.dp(a, 12), Ui.dp(a, 6), Ui.dp(a, 12), Ui.dp(a, 6));
         }
         hero.addView(vsv, new LinearLayout.LayoutParams(-2, -2));
@@ -81,6 +85,7 @@ public final class ScrollUi {
         }
         StackBar share = new StackBar(a);
         share.setData(vals, cols);
+        if (animate) share.animateIn(250);
         share.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         col.addView(share, Ui.lp(-1, -2));
         anim.add(share);
@@ -255,7 +260,7 @@ public final class ScrollUi {
     static View statusRow(Activity a) {
         boolean on = ScrollCount.serviceOn(a);
         LinearLayout row = Ui.hbox(a);
-        row.setBackground(Ui.round(on ? 0xFF102A20 : Ui.SCROLL_SOFT, Ui.dp(a, 16)));
+        row.setBackground(Ui.round(on ? 0xFFE4F6EE : Ui.SCROLL_SOFT, Ui.dp(a, 16)));
         row.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
         row.setMinimumHeight(Ui.dp(a, 52));
         View dot = new View(a);

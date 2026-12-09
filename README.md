@@ -51,12 +51,21 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 
 ## Look
 
-A dark "night" design, after award-winning apps (Apple Design Awards, Mobbin's picks, Opal):
+A light "paper" design, after award-winning apps (Apple Design Awards, Mobbin's picks, Opal):
 
-- Near-black ground, warm white text, and one colour per part: ember for Time, violet for Scroll.
+- Warm off-white page, white cards, near-black text, and one colour per part: ember for Time, violet for Scroll.
 - Headlines and numbers in Instrument Serif, with one word in italics; body text in Inter. Both fonts are open source (licences in `app/src/main/assets/fonts`).
-- Time's home is a glowing ring that counts down to the next check-in. Scroll's home is today's total as one big number, with a bar that splits it by app.
+- Time's home is a ring that counts down to the next check-in. Scroll's home is today's total as one big number, with a bar that splits it by app.
 - A floating tab bar at the bottom.
+
+Motion (off when the phone's animations are turned off):
+
+- The logo draws its ring, then the dot drops in with a bounce. Headlines rise in word by word.
+- The countdown's digits roll like an odometer, and the ring sweeps in, with a soft ping around its dot.
+- The Scroll total counts up and the app bar grows in, segment by segment.
+- The colour pill behind the chosen tab glides to the next tab.
+- Soft colour glows drift slowly behind each page. Confetti goes off when setup finishes and when a check-in is saved.
+- `run-shots.sh` with `SHOT_CLASSES=com.selfcheck.pulse.Motion` draws the animations frame by frame to `build/motion`.
 
 ## Install (sideload)
 1. Copy `WheredItGo.apk` to the phone and open it.

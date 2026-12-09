@@ -129,8 +129,12 @@ public class CheckInActivity extends Activity {
         LinearLayout done = Ui.vbox(this);
         done.setGravity(Gravity.CENTER);
         View dot = new View(this);
-        dot.setBackground(Ui.round(Ui.ACCENT, Ui.dp(this, 36)));
-        done.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 72), Ui.dp(this, 72)));
+        dot.setBackground(Ui.gradient(Ui.ACCENT, Ui.ACCENT_2, Ui.dp(this, 36)));
+        FrameLayout stage = new FrameLayout(this);
+        final Burst burst = new Burst(this);
+        stage.addView(burst, new FrameLayout.LayoutParams(Ui.dp(this, 300), Ui.dp(this, 260), Gravity.CENTER));
+        stage.addView(dot, new FrameLayout.LayoutParams(Ui.dp(this, 72), Ui.dp(this, 72), Gravity.CENTER));
+        done.addView(stage, new LinearLayout.LayoutParams(Ui.dp(this, 300), Ui.dp(this, 200)));
         TextView t = Ui.title(this, "*Saved.*", 40, Ui.INK);
         t.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 6));
         done.addView(t);
@@ -141,8 +145,9 @@ public class CheckInActivity extends Activity {
         dot.setScaleX(0.2f);
         dot.setScaleY(0.2f);
         dot.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(new OvershootInterpolator(2.5f)).start();
+        burst.play();
         root.postDelayed(new Runnable() {
             @Override public void run() { finish(); }
-        }, 1000);
+        }, 1300);
     }
 }

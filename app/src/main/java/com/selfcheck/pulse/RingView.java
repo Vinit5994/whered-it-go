@@ -44,6 +44,45 @@ public class RingView extends android.widget.FrameLayout {
         dot.setColor(0xFFFFFFFF);
     }
 
+    /** How much of the arc is drawn while it sweeps in (0 to 1), and the ping around the dot (0 to 1). */
+    private float shown = 1f, ping = -1f;
+    private android.animation.ValueAnimator sweepAnim, pingAnim;
+    private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** Sweeps the arc in from the top, then keeps a soft ping going around the moving dot. */
+    public void animateIn() {
+        if (!Ui.motion()) return;
+        shown = 0f;
+        sweepAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        sweepAnim.setDuration(1200);
+        sweepAnim.setInterpolator(Ui.EASE);
+        sweepAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(android.animation.ValueAnimator a) { setMotion((Float) a.getAnimatedValue(), ping); }
+        });
+        sweepAnim.start();
+        pingAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        pingAnim.setDuration(1800);
+        pingAnim.setStartDelay(1200);
+        pingAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        pingAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(android.animation.ValueAnimator a) { setMotion(shown, (Float) a.getAnimatedValue()); }
+        });
+        pingAnim.start();
+    }
+
+    /** Sets the sweep-in and ping by hand. For pictures of the motion too. */
+    public void setMotion(float sweepShown, float pingAt) {
+        shown = sweepShown;
+        ping = pingAt;
+        invalidate();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (sweepAnim != null) sweepAnim.cancel();
+        if (pingAnim != null) pingAnim.cancel();
+        super.onDetachedFromWindow();
+    }
+
     /** How much of the block has passed, 0 to 1. */
     public void setFraction(float f) {
         fraction = Math.max(0f, Math.min(1f, f));
@@ -61,7 +100,7 @@ public class RingView extends android.widget.FrameLayout {
         float pad = Ui.dp(getContext(), 26);
         r.set(pad, pad, s - pad, s - pad);
         c.drawOval(r, track);
-        float sweep = Math.max(2f, 360f * fraction);
+        float sweep = Math.max(2f, 360f * fraction * shown);
         SweepGradient g = new SweepGradient(s / 2, s / 2, new int[]{from, to, from}, new float[]{0f, Math.max(0.05f, fraction), 1f});
         Matrix m = new Matrix();
         m.setRotate(-90, s / 2, s / 2);
@@ -73,6 +112,13 @@ public class RingView extends android.widget.FrameLayout {
         c.drawArc(r, -90, sweep, false, arc);
         double ang = Math.toRadians(-90 + sweep);
         float cx = (float) (s / 2 + Math.cos(ang) * r.width() / 2), cy = (float) (s / 2 + Math.sin(ang) * r.height() / 2);
+        if (ping > 0f && ping < 1f) {
+            halo.setStyle(Paint.Style.STROKE);
+            halo.setStrokeWidth(Ui.dp(getContext(), 2));
+            halo.setColor(to);
+            halo.setAlpha(Math.round(150 * (1f - ping)));
+            c.drawCircle(cx, cy, Ui.dp(getContext(), 6) + ping * Ui.dp(getContext(), 16), halo);
+        }
         c.drawCircle(cx, cy, Ui.dp(getContext(), 4), dot);
     }
 }

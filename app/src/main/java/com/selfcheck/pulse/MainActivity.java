@@ -40,12 +40,16 @@ public class MainActivity extends Activity {
     private Prefs p;
     private FrameLayout content;
     private LinearLayout nav;
+    /** The coloured pill behind the chosen tab. */
+    private View navInd;
     private int page = TAB_TIME;
     private int shownPage = -1;
     private SettingsUi settingsUi;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView countdown;
+    private RollText countdown;
     private RingView ring;
+    /** Sweep the ring in on this draw (the tab was just opened). */
+    private boolean ringIn;
     private long shownNext = Long.MIN_VALUE;
     private boolean shownPaused;
     private final List<TextView> navLabels = new ArrayList<>();
@@ -67,7 +71,7 @@ public class MainActivity extends Activity {
                 else if (countdown != null && next > 0) {
                     long now = System.currentTimeMillis();
                     String d = Fmt.duration(next - now);
-                    if (!d.contentEquals(countdown.getText())) countdown.setText(d);
+                    countdown.roll(d);
                     updateRing(next, now);
                 }
             }
@@ -159,18 +163,46 @@ public class MainActivity extends Activity {
             TextView t = navLabels.get(i);
             View item = (View) t.getParent();
             int r = Ui.dp(this, 999);
-            if (sel) {
-                item.setBackground(i == TAB_TIME ? Ui.gradient(Ui.ACCENT, Ui.ACCENT_2, r)
-                        : i == TAB_SCROLL ? Ui.gradient(Ui.SCROLL, Ui.SCROLL_2, r) : Ui.round(Ui.INK, r));
-                t.setTextColor(i == TAB_SETTINGS ? Ui.ON_INK : 0xFFFFFFFF);
-            } else {
-                item.setBackground(Ui.ripple(Ui.round(0x00000000, r), r));
-                t.setTextColor(Ui.MUTED);
-            }
+            item.setBackground(sel ? null : Ui.ripple(Ui.round(0x00000000, r), r));
+            t.setTextColor(sel ? 0xFFFFFFFF : Ui.MUTED);
             t.setTypeface(sel ? Ui.BOLD : Ui.MEDIUM);
             item.setSelected(sel);
         }
+        if (!isSetup(page)) moveIndicator(page, changed && shownPage >= 0 && !isSetup(shownPage));
         shownPage = page;
+    }
+
+    /** The coloured pill behind the chosen tab glides to the new tab and stretches a little on the way. */
+    private void moveIndicator(final int sel, final boolean glide) {
+        int r = Ui.dp(this, 999);
+        navInd.setBackground(sel == TAB_TIME ? Ui.gradient(Ui.ACCENT, Ui.ACCENT_2, r)
+                : sel == TAB_SCROLL ? Ui.gradient(Ui.SCROLL, Ui.SCROLL_2, r) : Ui.round(Ui.INK, r));
+        final View item = (View) navLabels.get(sel).getParent();
+        Runnable place = new Runnable() {
+            @Override public void run() {
+                if (item.getWidth() == 0) { item.post(this); return; }
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) navInd.getLayoutParams();
+                if (lp.width != item.getWidth() || lp.height != item.getHeight()) {
+                    lp.width = item.getWidth();
+                    lp.height = item.getHeight();
+                    lp.topMargin = item.getTop();
+                    navInd.setLayoutParams(lp);
+                }
+                navInd.setVisibility(View.VISIBLE);
+                float x = item.getLeft();
+                if (!glide || !Ui.motion()) {
+                    navInd.animate().cancel();
+                    navInd.setTranslationX(x);
+                    navInd.setScaleX(1f);
+                    return;
+                }
+                navInd.animate().translationX(x).setDuration(420).setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();
+                navInd.setPivotX(item.getWidth() / 2f);
+                navInd.setScaleX(1.18f);
+                navInd.animate().scaleX(1f);
+            }
+        };
+        place.run();
     }
 
     /** How far through the current block we are, for the ring. */
@@ -437,7 +469,10 @@ public class MainActivity extends Activity {
             View v = parts.get(i);
             col.addView(v, Ui.lp(-1, -2));
             if (i < parts.size() - 1) gap(col, i == 0 && part >= 0 ? 12 : i <= (part >= 0 ? 1 : 0) ? 10 : 24);
-            if (animate) Ui.enter(v, 80 + 70L * i, 16);
+            if (animate) {
+                if (v instanceof TextView && ((TextView) v).getTypeface() == Ui.SERIF) Ui.reveal((TextView) v, 60 + 70L * i);
+                else Ui.enter(v, 80 + 70L * i, 16);
+            }
         }
         col.addView(Ui.grow(this));
         gap(col, 28);
@@ -512,10 +547,11 @@ public class MainActivity extends Activity {
 
     private void styleOption(View card, int kind, boolean on) {
         int color = PartIcon.color(kind);
-        int tint = kind == PartIcon.TIME ? 0xFF1F1411 : Ui.SCROLL_SOFT;
+        int tint = kind == PartIcon.TIME ? Ui.ACCENT_SOFT : Ui.SCROLL_SOFT;
         card.setBackground(Ui.ripple(Ui.roundStroke(on ? tint : Ui.SURFACE, Ui.dp(this, 24), Ui.dp(this, on ? 2 : 1), on ? color : Ui.LINE), Ui.dp(this, 24)));
         TextView check = (TextView) card.getTag();
         check.setText(on ? "✓" : "");
+        if (on && !card.isSelected() && card.isAttachedToWindow()) Ui.pop(check, 0);
         check.setBackground(on ? Ui.gradient(color, kind == PartIcon.TIME ? Ui.ACCENT_2 : Ui.SCROLL_2, Ui.dp(this, 13))
                 : Ui.roundStroke(0x00000000, Ui.dp(this, 13), Ui.dp(this, 2), Ui.STROKE));
         card.setSelected(on);
@@ -577,8 +613,8 @@ public class MainActivity extends Activity {
         smallPrint.setPadding(0, Ui.dp(this, 12), 0, 0);
         col.addView(smallPrint, Ui.lp(-1, -2));
         if (animate) {
-            Ui.pop(logo, 0);
-            Ui.enter(title, 120, 18);
+            logo.animateIn(0);
+            Ui.reveal(title, 200);
             Ui.enter(body, 200, 18);
             Ui.enter(time, 280, 24);
             Ui.enter(scroll, 360, 24);
@@ -607,6 +643,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < colors.length; i++) colors[i] = ScrollCount.APPS[i].color;
         StackBar bar = new StackBar(this);
         bar.setData(counts, colors);
+        bar.animateIn(1100);
         card.addView(bar, Ui.lp(-1, -2));
         LinearLayout apps = Ui.hbox(this);
         for (int i = 0; i < ScrollCount.APPS.length; i++) {
@@ -670,9 +707,12 @@ public class MainActivity extends Activity {
         LinearLayout col = column(h);
         col.addView(Ui.grow(this));
         LogoView logo = new LogoView(this, 72);
-        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
-        ll.gravity = Gravity.CENTER_HORIZONTAL;
-        col.addView(logo, ll);
+        // The mark draws itself, then a burst of confetti goes off behind it.
+        FrameLayout stage = new FrameLayout(this);
+        final Burst burst = new Burst(this);
+        stage.addView(burst, new FrameLayout.LayoutParams(-1, -1));
+        stage.addView(logo, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        col.addView(stage, Ui.lp(-1, Ui.dp(this, 200)));
         gap(col, 24);
         TextView title = Ui.title(this, "You're *set.*", 56, Ui.INK);
         title.setGravity(Gravity.CENTER);
@@ -718,8 +758,9 @@ public class MainActivity extends Activity {
             col.addView(test, Ui.lp(-1, -2));
         }
         if (animate) {
-            Ui.pop(logo, 60);
-            Ui.enter(title, 220, 16);
+            logo.animateIn(80);
+            stage.postDelayed(new Runnable() { @Override public void run() { burst.play(); } }, 1050);
+            Ui.reveal(title, 300);
             Ui.enter(card, 320, 16);
             Ui.enter(go, 440, 10);
             if (test != null) Ui.enter(test, 500, 10);
@@ -767,6 +808,7 @@ public class MainActivity extends Activity {
         seg.addView(segButton("History", timeHistory, new Runnable() { @Override public void run() { timeHistory = true; render(); } }), new LinearLayout.LayoutParams(0, -2, 1));
         col.addView(seg, Ui.lp(-1, -2));
         gap(col, 24);
+        ringIn = animate;
         if (timeHistory) history(col);
         else todayBody(col, anim);
         if (animate) for (int i = 0; i < anim.size(); i++) Ui.enter(anim.get(i), 40L * i, 12);
@@ -824,7 +866,8 @@ public class MainActivity extends Activity {
             LinearLayout mid = Ui.vbox(this);
             mid.setGravity(Gravity.CENTER);
             mid.addView(Ui.label(this, "Next check-in", Ui.MUTED));
-            TextView big = Ui.figure(this, "", small ? 60 : 72, Ui.INK);
+            RollText big = new RollText(this);
+            Ui.styleFigure(big, small ? 60 : 72, Ui.INK);
             big.setGravity(Gravity.CENTER);
             big.setTag(small ? 60f : 72f);
             TextView sub = Ui.text(this, "", 14, Ui.SUB, Ui.REGULAR);
@@ -846,6 +889,7 @@ public class MainActivity extends Activity {
             mid.addView(sub);
             FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
             ring.addView(mid, ml);
+            if (ringIn) ring.animateIn();
             ring.setContentDescription("Next check-in " + sub.getText());
             LinearLayout hero = Ui.vbox(this);
             hero.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1062,7 +1106,7 @@ public class MainActivity extends Activity {
         });
         row.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
-                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                         .setTitle("Delete this check-in?")
                         .setMessage(Fmt.range(MainActivity.this, e.blockStart, e.slot))
                         .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
@@ -1227,6 +1271,7 @@ public class MainActivity extends Activity {
         List<View> anim = new ArrayList<>();
         col.addView(header("Scroll", today(), false), Ui.lp(-1, -2));
         gap(col, 24);
+        ScrollUi.animate = animate;
         ScrollUi.body(this, col, anim, new Runnable() {
             @Override public void run() {
                 if (ScrollCount.tracking(MainActivity.this)) ScrollUi.howTo(MainActivity.this);
@@ -1305,7 +1350,7 @@ public class MainActivity extends Activity {
         clear.setMinHeight(Ui.dp(this, 56));
         clear.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                         .setTitle("Delete all check-ins?")
                         .setMessage("Every check-in and note is removed from this phone. This can't be undone.")
                         .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
@@ -1332,10 +1377,15 @@ public class MainActivity extends Activity {
         bar.setBackgroundColor(Ui.BG);
         int side = Ui.dp(this, side() - 4);
         bar.setPadding(side, Ui.dp(this, 6), side, Ui.dp(this, 14));
+        FrameLayout track = new FrameLayout(this);
+        track.setBackground(Ui.roundStroke(Ui.SURFACE, Ui.dp(this, 999), Math.max(1, Ui.dp(this, 1)), Ui.LINE));
+        navInd = new View(this);
+        navInd.setVisibility(View.INVISIBLE);
+        navInd.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        track.addView(navInd, new FrameLayout.LayoutParams(0, 0));
         LinearLayout row = Ui.hbox(this);
         int pd = Ui.dp(this, 6);
         row.setPadding(pd, pd, pd, pd);
-        row.setBackground(Ui.roundStroke(Ui.SURFACE, Ui.dp(this, 999), Math.max(1, Ui.dp(this, 1)), Ui.LINE));
         String[] labels = {"Time", "Scroll", "Settings"};
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
@@ -1354,7 +1404,8 @@ public class MainActivity extends Activity {
             row.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
             navLabels.add(t);
         }
-        bar.addView(row, Ui.lp(-1, -2));
+        track.addView(row, new FrameLayout.LayoutParams(-1, -2));
+        bar.addView(track, Ui.lp(-1, -2));
         return bar;
     }
 }

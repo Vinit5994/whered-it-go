@@ -172,7 +172,7 @@ public final class SettingsUi {
         int pd = Ui.dp(a, 22);
         box.setPadding(pd, Ui.dp(a, 8), pd, 0);
         box.addView(in);
-        new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle("Minutes between check-ins")
                 .setMessage("Any number from 1 to 240.")
                 .setView(box)
@@ -221,7 +221,7 @@ public final class SettingsUi {
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 int cur = start ? p.startMin() : p.endMin();
-                new TimePickerDialog(a, android.R.style.Theme_DeviceDefault_Dialog_Alert, new TimePickerDialog.OnTimeSetListener() {
+                new TimePickerDialog(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert, new TimePickerDialog.OnTimeSetListener() {
                     @Override public void onTimeSet(TimePicker tp, int h, int m) {
                         if (start) p.setStartMin(h * 60 + m); else p.setEndMin(h * 60 + m);
                         sync.run();
@@ -309,7 +309,7 @@ public final class SettingsUi {
         int pd = Ui.dp(a, 20);
         wrap.setPadding(pd, Ui.dp(a, 8), pd, Ui.dp(a, 4));
         wrap.addView(body);
-        AlertDialog d = new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog d = new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle(title)
                 .setView(wrap)
                 .setPositiveButton("Done", null)
@@ -401,7 +401,7 @@ public final class SettingsUi {
         sw.setChecked(checked);
         sw.setContentDescription(title);
         int[][] states = {{android.R.attr.state_checked}, {}};
-        sw.setThumbTintList(new ColorStateList(states, new int[]{0xFFFFFFFF, Ui.SUB}));
+        sw.setThumbTintList(new ColorStateList(states, new int[]{0xFFFFFFFF, 0xFFFFFFFF}));
         sw.setTrackTintList(new ColorStateList(states, new int[]{onColor, Ui.MID}));
         // SRC replaces the theme's see-through track, so "on" reads in the part colour and "off" as grey.
         sw.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC);
@@ -560,7 +560,7 @@ public final class SettingsUi {
                     } else {
                         status.setText("Allow");
                         status.setTextColor(Ui.ON_INK);
-                        status.setBackground(Ui.ripple(Ui.round(Ui.INK, Ui.dp(a, 999)), Ui.dp(a, 999), 0x22000000));
+                        status.setBackground(Ui.ripple(Ui.round(Ui.INK, Ui.dp(a, 999)), Ui.dp(a, 999), 0x33FFFFFF));
                         status.setOnClickListener(new View.OnClickListener() {
                             @Override public void onClick(View v) { x.check.fix(); }
                         });

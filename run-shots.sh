@@ -13,4 +13,4 @@ javac -nowarn -encoding UTF-8 --release 8 -classpath "$ANDROID_JAR:$LIBS:$OUT/cl
   $(find "$ROOT/app/src/shots/java" -name '*.java') 2>&1 | grep -v -E 'JAVA_TOOL_OPTIONS|warning|^Note:' || true
 cd "$ROOT"
 java -Drobolectric.offline=true -Drobolectric.dependency.dir="$ROBO_JARS" -Drobolectric.logging=stderr \
-  -cp "$OUT/classes:$OUT/res:$LIBS$NATIVE_JAR:$ANDROID_JAR" org.junit.runner.JUnitCore com.selfcheck.pulse.Shots
+  -cp "$OUT/classes:$OUT/res:$LIBS$NATIVE_JAR:$ANDROID_JAR" org.junit.runner.JUnitCore ${SHOT_CLASSES:-com.selfcheck.pulse.Shots}

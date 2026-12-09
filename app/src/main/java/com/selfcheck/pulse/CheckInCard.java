@@ -143,7 +143,7 @@ public final class CheckInCard {
         skip.setGravity(Gravity.CENTER);
         skip.setMinHeight(Ui.dp(c, 48));
         skip.setClickable(true);
-        skip.setBackground(Ui.ripple(Ui.round(0x00000000, Ui.dp(c, 24)), Ui.dp(c, 24), 0x33FFFFFF));
+        skip.setBackground(Ui.ripple(Ui.round(0x00000000, Ui.dp(c, 24)), Ui.dp(c, 24), 0x14000000));
         card.addView(skip, Ui.lpm(c, -1, -2, 0, 4, 0, 0));
 
         final Runnable refresh = new Runnable() {

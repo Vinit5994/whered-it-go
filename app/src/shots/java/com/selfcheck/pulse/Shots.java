@@ -61,7 +61,7 @@ public class Shots {
         int h = Math.max(1, v.getMeasuredHeight());
         v.layout(0, 0, w, h);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        b.eraseColor(0xFF0B0B0D);
+        b.eraseColor(0xFFF6F3EE);
         v.draw(new Canvas(b));
         new java.io.File(dir).mkdirs();
         FileOutputStream out = new FileOutputStream(dir + "/" + name + ".png");

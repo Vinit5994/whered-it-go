@@ -67,7 +67,7 @@ public final class PauseUi {
         t.setPadding(Ui.dp(a, 14), 0, Ui.dp(a, 18), 0);
         GradientDrawable bg = paused ? Ui.round(Ui.INK, Ui.dp(a, 999))
                 : Ui.roundStroke(Ui.SURFACE, Ui.dp(a, 999), Ui.dp(a, 1), Ui.STROKE);
-        t.setBackground(Ui.ripple(bg, Ui.dp(a, 999), paused ? 0x33FFFFFF : 0x22000000));
+        t.setBackground(Ui.ripple(bg, Ui.dp(a, 999), paused ? 0x33FFFFFF : 0x14000000));
         Icon icon = new Icon(a, paused, paused ? Ui.ON_INK : Ui.INK);
         icon.setBounds(0, 0, Ui.dp(a, 14), Ui.dp(a, 14));
         t.setCompoundDrawables(icon, null, null, null);
