@@ -167,12 +167,10 @@ public final class ScrollUi {
         return row;
     }
 
-    /** A small rounded square with the app's first letter in its colour. */
+    /** The app's mark on a rounded square. */
     static View badge(Context c, ScrollCount.App app, int sizeDp) {
-        TextView t = Ui.text(c, app.letter, sizeDp * 0.42f, app.letterColor, Ui.BOLD);
-        t.setGravity(Gravity.CENTER);
-        t.setIncludeFontPadding(false);
-        t.setBackground(Ui.round(app.color, Ui.dp(c, sizeDp * 0.3f)));
+        View t = new View(c);
+        t.setBackground(new AppLogo(app.pkg));
         t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return t;
     }

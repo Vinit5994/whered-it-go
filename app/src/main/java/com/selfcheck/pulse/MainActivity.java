@@ -648,9 +648,10 @@ public class MainActivity extends Activity {
         LinearLayout apps = Ui.hbox(this);
         for (int i = 0; i < ScrollCount.APPS.length; i++) {
             LinearLayout one = Ui.hbox(this);
+            one.setGravity(Gravity.CENTER_VERTICAL);
             View dot = new View(this);
-            dot.setBackground(Ui.round(ScrollCount.APPS[i].color, Ui.dp(this, 4)));
-            one.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8)));
+            dot.setBackground(new AppLogo(ScrollCount.APPS[i].pkg));
+            one.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
             TextView c = Ui.text(this, String.valueOf(counts[i]), 12, Ui.SUB, Ui.MEDIUM);
             c.setPadding(Ui.dp(this, 6), 0, 0, 0);
             one.addView(c);
