@@ -51,14 +51,15 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 
 ## Look
 
-A soft meadow, in the spirit of calm nature-themed focus apps, with our own drawings:
+Soft and friendly, in our own design:
 
-- Pale sage page, white cards, deep pine type, and one round friendly font (Nunito) for everything.
-- Time is leaf green: a sapling grows inside the countdown ring as each block passes, and every check-in plants something in **today's garden**, a small floating patch of grass. More stars grow a bigger plant (sprout, bush, round tree, fir, then a blossom tree); a missed block leaves a dry stump.
-- Scroll is autumn amber: a tree starts each day in full leaf and drops leaves as you scroll, until it's bare at 150.
-- The check-in shows the plant your rating will grow, next to the stars.
-- The logo is a white ring (the day's clock) with a sprout growing from its top.
-- Motion: plants spring up one after another, the sapling grows, leaves drift down, the countdown rolls like an odometer, confetti bursts when setup finishes and when you save. All of it is off when the phone's animations are off.
+- Pale sage page, white cards, deep pine type, and one round font (Nunito) for everything, with one word of each headline in colour.
+- Time is leaf green, Scroll is warm amber.
+- The countdown sits in a thick, puffy ring with clock ticks around it that light up as the block passes, and a white bead where it has got to.
+- Today's blocks are round pills that pop up one by one: green when written, yellow when waiting, grey when missed.
+- The main buttons are chunky keys: they sit on a darker lip and sink onto it when you press them.
+- The logo is a white ring with a sunny dot on a green square.
+- Motion: headlines rise word by word, the countdown rolls like an odometer, the ring sweeps in, the Scroll total counts up, and confetti bursts when setup finishes and when you save. All of it is off when the phone's animations are off.
 - Nunito is open source (licence in `app/src/main/assets/fonts`).
 
 ## Install (sideload)

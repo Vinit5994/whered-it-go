@@ -71,14 +71,10 @@ public class Motion {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         RingView ring = find(a, RingView.class);
         RollText roll = find(a, RollText.class);
-        Plant.PlantView sapling = find(a, Plant.PlantView.class);
-        GardenView garden = find(a, GardenView.class);
         String now = roll.getText().toString();
         int frame = 0;
-        for (int i = 0; i <= 22; i++) {
-            ring.setMotion(ease(Math.min(1f, i / 16f)), -1f);
-            sapling.setGrow(clamp((i - 5) / 9f));
-            garden.setGrow(clamp(i / 22f));
+        for (int i = 0; i <= 16; i++) {
+            ring.setMotion(ease(i / 16f), -1f);
             Shots.save(a, "time-" + n(frame++));
         }
         String[] seq = {now, "05:00", "04:59", "04:58"};
@@ -123,11 +119,9 @@ public class Motion {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         StackBar bar = find(a, StackBar.class);
         TextView big = serifTitle(a, Ui.dp(a, 80));
-        LeafTree tree = find(a, LeafTree.class);
         int total = Integer.parseInt(big.getText().toString());
-        for (int i = 0; i <= 30; i++) {
-            float t = Math.min(1f, i / 22f);
-            tree.setShown(clamp(i / 30f));
+        for (int i = 0; i <= 22; i++) {
+            float t = i / 22f;
             float c = 1f - (float) Math.pow(1f - clamp(t / 0.8f), 2.2);
             big.setText(String.valueOf(Math.round(total * c)));
             bar.setGrow(clamp((t - 0.1f) / 0.85f));

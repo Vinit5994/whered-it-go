@@ -45,21 +45,16 @@ public final class ScrollUi {
         int today = ScrollCount.total(a, now);
         int yesterday = ScrollCount.total(a, Fmt.addDays(Fmt.startOfDay(now), -1));
         LinearLayout hero = Ui.vbox(a);
-        // A tree that drops a leaf for every few things scrolled today.
-        LeafTree tree = new LeafTree(a);
-        tree.setCount(today);
-        if (animate) tree.animateIn(350);
-        hero.addView(tree, Ui.lp(-1, -2));
         LinearLayout figRow = Ui.hbox(a);
         figRow.setGravity(Gravity.BOTTOM);
-        TextView big = Ui.figure(a, String.valueOf(today), Ui.screenWidthDp(a) < 360 ? 96 : 112, Ui.INK);
+        TextView big = Ui.figure(a, String.valueOf(today), Ui.screenWidthDp(a) < 360 ? 120 : 150, Ui.INK);
         figRow.addView(big);
         if (animate) Ui.countUp(big, today, 150);
         TextView unit = Ui.text(a, "scrolled\ntoday", 18, Ui.SUB, Ui.MEDIUM);
         unit.setLineSpacing(0, 0.85f);
-        unit.setPadding(Ui.dp(a, 12), 0, 0, Ui.dp(a, 16));
+        unit.setPadding(Ui.dp(a, 12), 0, 0, Ui.dp(a, 18));
         figRow.addView(unit);
-        hero.addView(figRow, Ui.lpm(a, -1, -2, 0, 2, 0, 8));
+        hero.addView(figRow, Ui.lpm(a, -1, -2, 0, 6, 0, 10));
         String vs;
         int trend = 0;
         if (yesterday == 0 && today == 0) vs = "Nothing yet. Open an app and it starts counting.";

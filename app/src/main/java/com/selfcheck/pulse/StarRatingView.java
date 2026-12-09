@@ -41,15 +41,10 @@ public class StarRatingView extends View {
     }
 
     public void setListener(Listener l) { listener = l; }
-    /** Hears every change, by touch or by code (the plant preview uses it). */
-    private Listener watcher;
-    public void setWatcher(Listener l) { watcher = l; }
     public int getRating() { return rating; }
 
     public void setRating(int r) {
-        int was = rating;
         rating = Math.max(0, Math.min(5, r));
-        if (rating != was && watcher != null) watcher.onRating(rating);
         setContentDescription("Rating, " + rating + " of 5 stars");
         invalidate();
     }

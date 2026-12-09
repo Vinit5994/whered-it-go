@@ -250,13 +250,40 @@ public final class Ui {
     }
 
     /** Near-black pill, the one main action on a screen. */
-    public static TextView primaryButton(Context c, String label) { return pill(c, label, INK, ON_INK, 0, 58, 16); }
+    public static TextView primaryButton(Context c, String label) {
+        TextView b = pill(c, label, INK, ON_INK, 0, 58, 16);
+        chunky(b, round(INK, dp(c, 999)), 0xFF0E2219, null);
+        return b;
+    }
+
+    /**
+     * A chunky, pressable button: the face sits on a darker lip, and sinks onto it when pressed,
+     * like a real key. Used for the main actions.
+     */
+    static void chunky(TextView b, Drawable face, int lip, Drawable pressedFace) {
+        Context c = b.getContext();
+        int depth = dp(c, 5);
+        float r = dp(c, 999);
+        android.graphics.drawable.LayerDrawable up = new android.graphics.drawable.LayerDrawable(new Drawable[]{round(lip, r), face});
+        up.setLayerInset(1, 0, 0, 0, depth);
+        Drawable f2 = pressedFace != null ? pressedFace : face.getConstantState().newDrawable().mutate();
+        android.graphics.drawable.LayerDrawable down = new android.graphics.drawable.LayerDrawable(new Drawable[]{round(lip, r), f2});
+        down.setLayerInset(0, 0, depth, 0, 0);
+        down.setLayerInset(1, 0, depth, 0, 0);
+        android.graphics.drawable.StateListDrawable st = new android.graphics.drawable.StateListDrawable();
+        st.addState(new int[]{android.R.attr.state_pressed}, down);
+        st.addState(new int[]{}, up);
+        st.setExitFadeDuration(90);
+        b.setBackground(st);
+        b.setMinHeight(b.getMinHeight() + depth);
+        b.setPadding(b.getPaddingLeft(), 0, b.getPaddingRight(), depth);
+    }
 
     /** Glowing gradient pill in a part's colours (violet for Scroll, ember for Time). */
     public static TextView colorButton(Context c, String label, int color) {
         TextView b = pill(c, label, color, 0xFFFFFFFF, 0, 58, 16);
         int to = color == SCROLL ? SCROLL_2 : color == ACCENT ? ACCENT_2 : color;
-        b.setBackground(ripple(gradient(color, to, dp(c, 999)), dp(c, 999), 0x33FFFFFF));
+        chunky(b, gradient(color, to, dp(c, 999)), darker(to, 0.78f), null);
         return b;
     }
 
@@ -264,7 +291,17 @@ public final class Ui {
     public static TextView accentButton(Context c, String label) { return colorButton(c, label, ACCENT); }
 
     /** Thin black outline pill. */
-    public static TextView outlineButton(Context c, String label) { return pill(c, label, 0x00000000, INK, INK, 52, 16); }
+    public static TextView outlineButton(Context c, String label) {
+        TextView b = pill(c, label, SURFACE, INK, STROKE, 52, 16);
+        chunky(b, roundStroke(SURFACE, dp(c, 999), Math.max(1, dp(c, 1.5f)), STROKE), STROKE, null);
+        return b;
+    }
+
+    /** The colour, darkened (f below 1). */
+    static int darker(int color, float f) {
+        int r = Math.round(((color >> 16) & 255) * f), g = Math.round(((color >> 8) & 255) * f), bl = Math.round((color & 255) * f);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
 
     /** Quiet outline pill. */
     public static TextView softButton(Context c, String label) { return pill(c, label, 0x00000000, INK, STROKE, 52, 16); }

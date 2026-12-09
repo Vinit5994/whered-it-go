@@ -18,7 +18,9 @@ public class RingView extends android.widget.FrameLayout {
     private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF r = new RectF();
+    private final RectF r = new RectF(), r2 = new RectF();
+    private final Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float fraction;
     private final int from, to;
     private final int sizeDp;
@@ -30,7 +32,7 @@ public class RingView extends android.widget.FrameLayout {
         this.to = to;
         setWillNotDraw(false);
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
-        float sw = Ui.dp(c, 10);
+        float sw = Ui.dp(c, 16);
         track.setStyle(Paint.Style.STROKE);
         track.setStrokeWidth(sw);
         track.setColor(Ui.SURFACE_2);
@@ -42,6 +44,9 @@ public class RingView extends android.widget.FrameLayout {
         glow.setStrokeCap(Paint.Cap.ROUND);
         glow.setMaskFilter(new BlurMaskFilter(Ui.dp(c, 18), BlurMaskFilter.Blur.NORMAL));
         dot.setColor(0xFFFFFFFF);
+        inner.setStyle(Paint.Style.STROKE);
+        inner.setStrokeCap(Paint.Cap.ROUND);
+        inner.setColor(0x66FFFFFF);
     }
 
     /** How much of the arc is drawn while it sweeps in (0 to 1), and the ping around the dot (0 to 1). */
@@ -97,9 +102,21 @@ public class RingView extends android.widget.FrameLayout {
 
     @Override protected void onDraw(Canvas c) {
         float s = Math.min(getWidth(), getHeight());
-        float pad = Ui.dp(getContext(), 26);
+        float pad = Ui.dp(getContext(), 34);
         r.set(pad, pad, s - pad, s - pad);
         c.drawOval(r, track);
+        // Clock ticks around the outside, one every 5 minutes of the face; the passed ones light up.
+        float tr = r.width() / 2 + Ui.dp(getContext(), 17);
+        for (int i = 0; i < 12; i++) {
+            double ta = Math.toRadians(-90 + i * 30);
+            boolean lit = i / 12f <= fraction * shown;
+            tick.setColor(lit ? from : Ui.MID);
+            c.drawCircle((float) (s / 2 + Math.cos(ta) * tr), (float) (s / 2 + Math.sin(ta) * tr), Ui.dp(getContext(), i % 3 == 0 ? 3 : 2), tick);
+        }
+        // A soft inner highlight on the track, so it reads as a puffy tube.
+        inner.setStrokeWidth(Ui.dp(getContext(), 3));
+        r2.set(r.left + Ui.dp(getContext(), 3), r.top + Ui.dp(getContext(), 3), r.right - Ui.dp(getContext(), 3), r.bottom - Ui.dp(getContext(), 3));
+        c.drawArc(r2, 150, 140, false, inner);
         float sweep = Math.max(2f, 360f * fraction * shown);
         SweepGradient g = new SweepGradient(s / 2, s / 2, new int[]{from, to, from}, new float[]{0f, Math.max(0.05f, fraction), 1f});
         Matrix m = new Matrix();
@@ -119,6 +136,10 @@ public class RingView extends android.widget.FrameLayout {
             halo.setAlpha(Math.round(150 * (1f - ping)));
             c.drawCircle(cx, cy, Ui.dp(getContext(), 6) + ping * Ui.dp(getContext(), 16), halo);
         }
-        c.drawCircle(cx, cy, Ui.dp(getContext(), 4), dot);
+        // The bead: white with a ring of the part's colour.
+        dot.setColor(to);
+        c.drawCircle(cx, cy, Ui.dp(getContext(), 11), dot);
+        dot.setColor(0xFFFFFFFF);
+        c.drawCircle(cx, cy, Ui.dp(getContext(), 7), dot);
     }
 }

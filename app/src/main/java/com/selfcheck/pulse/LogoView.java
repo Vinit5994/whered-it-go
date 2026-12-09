@@ -7,7 +7,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.View;
 
-/** The app mark: a white ring (the clock of your day) on a leaf-green square, with a sprout growing from its top. */
+/** The app mark: a white ring on a leaf-green rounded square, with a sunny dot at the top. */
 public class LogoView extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF arc = new RectF();
@@ -61,34 +61,14 @@ public class LogoView extends View {
         arc.set(50 * s, 54 * s, 150 * s, 154 * s);
         if (ring >= 1f) c.drawCircle(100 * s, 104 * s, 50 * s, p);
         else if (ring > 0f) c.drawArc(arc, -90, 360 * ring, false, p);
-        // Sprout: pops up from the top of the ring in the last part, overshooting a little.
+        // Dot: drops from above in the last part, overshooting a little.
         float d = Math.max(0f, Math.min(1f, (drawn - 0.55f) / 0.45f));
         if (d > 0f) {
-            float g = d < 1f ? (float) (1 - Math.cos(d * Math.PI * 2.5) * Math.exp(-4.5 * d)) : 1f;
-            c.save();
-            c.scale(g, g, 100 * s, 54 * s);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(9 * s);
-            p.setColor(0xFFFFFFFF);
-            c.drawLine(100 * s, 54 * s, 100 * s, 30 * s, p);
+            float bounce = d < 1f ? (float) (1 - Math.cos(d * Math.PI * 2.5) * Math.exp(-4.5 * d)) : 1f;
+            float cy = 54 * s - (1f - bounce) * 46 * s;
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFFDDF8A6);
-            leaf(c, 100 * s, 34 * s, 34 * s, 15 * s, -32);
-            leaf(c, 100 * s, 38 * s, 28 * s, 13 * s, -150);
-            c.restore();
+            p.setColor(0xFFFFD66E);
+            c.drawCircle(100 * s, cy, 17 * s, p);
         }
-    }
-
-    private final android.graphics.Path leafPath = new android.graphics.Path();
-
-    private void leaf(Canvas c, float x, float y, float len, float wid, float deg) {
-        c.save();
-        c.rotate(deg, x, y);
-        leafPath.reset();
-        leafPath.moveTo(x, y);
-        leafPath.cubicTo(x + len * 0.3f, y - wid, x + len * 0.8f, y - wid, x + len, y);
-        leafPath.cubicTo(x + len * 0.8f, y + wid * 0.7f, x + len * 0.3f, y + wid * 0.7f, x, y);
-        c.drawPath(leafPath, p);
-        c.restore();
     }
 }
