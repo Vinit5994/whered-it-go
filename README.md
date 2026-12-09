@@ -51,21 +51,15 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 
 ## Look
 
-A light "paper" design, after award-winning apps (Apple Design Awards, Mobbin's picks, Opal):
+A soft meadow, in the spirit of calm nature-themed focus apps, with our own drawings:
 
-- Warm off-white page, white cards, near-black text, and one colour per part: ember for Time, violet for Scroll.
-- Headlines and numbers in Instrument Serif, with one word in italics; body text in Inter. Both fonts are open source (licences in `app/src/main/assets/fonts`).
-- Time's home is a ring that counts down to the next check-in. Scroll's home is today's total as one big number, with a bar that splits it by app.
-- A floating tab bar at the bottom.
-
-Motion (off when the phone's animations are turned off):
-
-- The logo draws its ring, then the dot drops in with a bounce. Headlines rise in word by word.
-- The countdown's digits roll like an odometer, and the ring sweeps in, with a soft ping around its dot.
-- The Scroll total counts up and the app bar grows in, segment by segment.
-- The colour pill behind the chosen tab glides to the next tab.
-- Soft colour glows drift slowly behind each page. Confetti goes off when setup finishes and when a check-in is saved.
-- `run-shots.sh` with `SHOT_CLASSES=com.selfcheck.pulse.Motion` draws the animations frame by frame to `build/motion`.
+- Pale sage page, white cards, deep pine type, and one round friendly font (Nunito) for everything.
+- Time is leaf green: a sapling grows inside the countdown ring as each block passes, and every check-in plants something in **today's garden**, a small floating patch of grass. More stars grow a bigger plant (sprout, bush, round tree, fir, then a blossom tree); a missed block leaves a dry stump.
+- Scroll is autumn amber: a tree starts each day in full leaf and drops leaves as you scroll, until it's bare at 150.
+- The check-in shows the plant your rating will grow, next to the stars.
+- The logo is a white ring (the day's clock) with a sprout growing from its top.
+- Motion: plants spring up one after another, the sapling grows, leaves drift down, the countdown rolls like an odometer, confetti bursts when setup finishes and when you save. All of it is off when the phone's animations are off.
+- Nunito is open source (licence in `app/src/main/assets/fonts`).
 
 ## Install (sideload)
 1. Copy `WheredItGo.apk` to the phone and open it.

@@ -12,7 +12,7 @@ import android.widget.LinearLayout;
 
 /**
  * The marks for the two parts of the app, drawn in white on a rounded square of the part's colour:
- * a clock for Time (orange) and a phone with a feed for Scroll (indigo).
+ * a sprout for Time (leaf green) and a falling leaf for Scroll (autumn amber).
  */
 public final class PartIcon extends Drawable {
     public static final int TIME = 0, SCROLL = 1;
@@ -46,24 +46,38 @@ public final class PartIcon extends Drawable {
         p.setColor(0xFFFFFFFF);
         p.setStrokeCap(Paint.Cap.ROUND);
         if (kind == TIME) {
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(8 * s);
-            c.drawCircle(50 * s, 52 * s, 26 * s, p);
-            c.drawLine(50 * s, 52 * s, 50 * s, 36 * s, p);
-            c.drawLine(50 * s, 52 * s, 61 * s, 59 * s, p);
-        } else {
+            // A sprout: the day you grow.
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(7 * s);
-            r.set(32 * s, 20 * s, 68 * s, 80 * s);
-            c.drawRoundRect(r, 9 * s, 9 * s, p);
+            c.drawLine(50 * s, 80 * s, 50 * s, 46 * s, p);
             p.setStyle(Paint.Style.FILL);
-            r.set(41 * s, 33 * s, 59 * s, 49 * s);
-            c.drawRoundRect(r, 3 * s, 3 * s, p);
+            leaf(c, 50 * s, 50 * s, 30 * s, 13 * s, -38);
+            leaf(c, 50 * s, 56 * s, 24 * s, 11 * s, -146);
+        } else {
+            // A falling leaf: the time that blows away while you scroll.
+            p.setStyle(Paint.Style.FILL);
+            leaf(c, 30 * s, 62 * s, 44 * s, 19 * s, -40);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(6 * s);
-            c.drawLine(42 * s, 59 * s, 58 * s, 59 * s, p);
-            c.drawLine(42 * s, 68 * s, 52 * s, 68 * s, p);
+            p.setStrokeWidth(4 * s);
+            p.setColor(color(kind));
+            c.drawLine(36 * s, 57 * s, 58 * s, 39 * s, p);
+            p.setColor(0xFFFFFFFF);
+            p.setStrokeWidth(5 * s);
+            c.drawLine(24 * s, 74 * s, 31 * s, 66 * s, p);
         }
+        c.restore();
+    }
+
+    private final android.graphics.Path path = new android.graphics.Path();
+
+    private void leaf(Canvas c, float x, float y, float len, float wid, float deg) {
+        c.save();
+        c.rotate(deg, x, y);
+        path.reset();
+        path.moveTo(x, y);
+        path.cubicTo(x + len * 0.3f, y - wid, x + len * 0.8f, y - wid, x + len, y);
+        path.cubicTo(x + len * 0.8f, y + wid * 0.7f, x + len * 0.3f, y + wid * 0.7f, x, y);
+        c.drawPath(path, p);
         c.restore();
     }
 

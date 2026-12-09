@@ -21,68 +21,69 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The look: warm paper, white cards, near-black type, an editorial serif for headlines and big numbers,
- * and one glowing colour per part (ember for Time, violet for Scroll).
+ * The look: a soft meadow. Pale sage page, white cards, deep pine type, a round friendly face (Nunito)
+ * for everything, and one colour per part: leaf green for Time (your day grows a garden) and autumn
+ * amber for Scroll (each scroll is a leaf that falls).
  */
 public final class Ui {
     private Ui() {}
 
     // Page and surfaces: warm paper, white cards, near-black type
-    public static final int BG = 0xFFF6F3EE;
+    public static final int BG = 0xFFEFF5EA;
     public static final int SURFACE = 0xFFFFFFFF;
-    public static final int SURFACE_2 = 0xFFF0ECE5;
+    public static final int SURFACE_2 = 0xFFE6EFE0;
     /** Bottom sheets are plain white over the paper. */
     public static final int SHEET = 0xFFFFFFFF;
-    public static final int INK = 0xFF141317;
+    public static final int INK = 0xFF1E3A2F;
     /** Text on an INK (near-black) fill. */
     public static final int ON_INK = 0xFFFFFFFF;
-    public static final int SUB = 0xFF5E5A54;
-    public static final int MUTED = 0xFF948F87;
-    public static final int LINE = 0xFFEAE5DD;
-    public static final int LINE_SOFT = 0xFFF1EDE6;
-    public static final int STROKE = 0xFFE0D9CF;
-    public static final int MID = 0xFFD3CCC1;
-    public static final int TRACK = 0xFFEFEAE2;
+    public static final int SUB = 0xFF4F6A5D;
+    public static final int MUTED = 0xFF889B90;
+    public static final int LINE = 0xFFE0EADB;
+    public static final int LINE_SOFT = 0xFFEAF1E6;
+    public static final int STROKE = 0xFFD4E1CE;
+    public static final int MID = 0xFFBFD0B8;
+    public static final int TRACK = 0xFFE3ECDD;
     /** Time: ember, glowing into rose. */
-    public static final int ACCENT = 0xFFFF5A2C;
-    public static final int ACCENT_2 = 0xFFF2316B;
+    public static final int ACCENT = 0xFF36A56A;
+    public static final int ACCENT_2 = 0xFF1C8A5A;
     /** A whisper of ember for tinted cards. */
-    public static final int ACCENT_SOFT = 0xFFFFF0E9;
-    public static final int GREEN = 0xFF12A26B;
-    public static final int RED = 0xFFE5483B;
+    public static final int ACCENT_SOFT = 0xFFE3F4E8;
+    public static final int GREEN = 0xFF2E9F68;
+    public static final int RED = 0xFFDE5A48;
     /** Scroll: violet, glowing into blue, so it never looks like the Time part. */
-    public static final int SCROLL = 0xFF6E5BFF;
-    public static final int SCROLL_2 = 0xFF3A6CFF;
-    public static final int SCROLL_SOFT = 0xFFF0EEFF;
+    public static final int SCROLL = 0xFFEE8A3C;
+    public static final int SCROLL_2 = 0xFFE0613A;
+    public static final int SCROLL_SOFT = 0xFFFDF0E3;
 
     // The check-in screen and pop-ups use the same paper look.
-    public static final int DARK = 0xFFF6F3EE;
+    public static final int DARK = 0xFFEFF5EA;
     public static final int DARK_FIELD = 0xFFFFFFFF;
-    public static final int DARK_LINE = 0xFFE0D9CF;
-    public static final int DARK_SUB = 0xFF6E6A63;
-    public static final int DARK_SOFT = 0xFF3A3733;
+    public static final int DARK_LINE = 0xFFD4E1CE;
+    public static final int DARK_SUB = 0xFF5F7869;
+    public static final int DARK_SOFT = 0xFF2F4A3D;
 
     public static final String APP_NAME = "Where'd It Go?";
 
     public static Typeface REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
     public static Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     public static Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
-    /** Editorial serif for headlines and big numbers. */
-    public static Typeface SERIF = Typeface.create("serif", Typeface.NORMAL);
-    public static Typeface SERIF_ITALIC = Typeface.create("serif", Typeface.ITALIC);
+    /** Heavy round face for headlines and big numbers (named SERIF from an older look). */
+    public static Typeface SERIF = Typeface.create("sans-serif", Typeface.BOLD);
+    public static Typeface SERIF_ITALIC = SERIF;
     private static boolean fontsLoaded;
 
-    /** Loads the bundled fonts (Inter, Instrument Serif) once; falls back to the phone's own if they can't be read. */
+    /** Loads the bundled font (Nunito) once; falls back to the phone's own if they can't be read. */
     public static void init(Context c) {
         if (fontsLoaded) return;
         fontsLoaded = true;
         try {
             android.content.res.AssetManager am = c.getApplicationContext().getAssets();
-            REGULAR = Typeface.createFromAsset(am, "fonts/Inter-Regular.otf");
-            MEDIUM = Typeface.createFromAsset(am, "fonts/Inter-Medium.otf");
-            BOLD = Typeface.createFromAsset(am, "fonts/Inter-SemiBold.otf");
-            SERIF = Typeface.createFromAsset(am, "fonts/InstrumentSerif-Regular.ttf");
-            SERIF_ITALIC = Typeface.createFromAsset(am, "fonts/InstrumentSerif-Italic.ttf");
+            REGULAR = Typeface.createFromAsset(am, "fonts/Nunito-600.ttf");
+            MEDIUM = Typeface.createFromAsset(am, "fonts/Nunito-700.ttf");
+            BOLD = Typeface.createFromAsset(am, "fonts/Nunito-800.ttf");
+            SERIF = Typeface.createFromAsset(am, "fonts/Nunito-900.ttf");
+            SERIF_ITALIC = SERIF;
         } catch (RuntimeException e) {
             // Keep the system fonts.
         }
@@ -132,11 +133,11 @@ public final class Ui {
         return t;
     }
 
-    /** Headline in the serif. Words wrapped in *stars* are set in italics, e.g. "See where your day *goes*". */
+    /** Headline in the heavy round face. Words wrapped in *stars* are set in leaf green, e.g. "See where your day *goes*". */
     public static TextView title(Context c, CharSequence s, float sp, int color) {
-        TextView t = text(c, italics(s), sp, color, SERIF);
-        t.setLetterSpacing(-0.01f);
-        t.setLineSpacing(0, 0.92f);
+        TextView t = text(c, italics(s), sp * 0.8f, color, SERIF);
+        t.setLetterSpacing(-0.02f);
+        t.setLineSpacing(0, 1.0f);
         return t;
     }
 
@@ -147,7 +148,7 @@ public final class Ui {
         return t;
     }
 
-    /** Big figure in the serif (a countdown, a count). */
+    /** Big figure in the heavy round face (a countdown, a count). */
     public static TextView figure(Context c, CharSequence s, float sp, int color) {
         TextView t = text(c, s, sp, color, SERIF);
         styleFigure(t, sp, color);
@@ -156,15 +157,15 @@ public final class Ui {
 
     /** The big-number look on any text view (used for the rolling countdown too). */
     public static void styleFigure(TextView t, float sp, int color) {
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * 0.84f);
         t.setTextColor(color);
         t.setTypeface(SERIF);
-        t.setLetterSpacing(-0.02f);
+        t.setLetterSpacing(-0.03f);
         t.setIncludeFontPadding(false);
         t.setMaxLines(1);
     }
 
-    /** Turns *word* into an italic span in the serif. */
+    /** Sets *word* in leaf green. */
     public static CharSequence italics(CharSequence s) {
         String str = String.valueOf(s);
         if (str.indexOf('*') < 0) return s;
@@ -174,7 +175,7 @@ public final class Ui {
         for (int i = 0; i < str.length(); i++) {
             char ch = str.charAt(i);
             if (ch == '*') {
-                if (on) b.setSpan(new FaceSpan(SERIF_ITALIC), start, b.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                if (on) b.setSpan(new android.text.style.ForegroundColorSpan(ACCENT), start, b.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 else start = b.length();
                 on = !on;
             } else b.append(ch);

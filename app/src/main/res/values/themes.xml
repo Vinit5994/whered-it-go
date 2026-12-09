@@ -1,8 +1,8 @@
 <resources>
-    <color name="bg">#FFF6F3EE</color>
-    <color name="ink">#FF141317</color>
-    <color name="dark">#FFF6F3EE</color>
-    <color name="accent">#FFFF5A2C</color>
+    <color name="bg">#FFEFF5EA</color>
+    <color name="ink">#FF1E3A2F</color>
+    <color name="dark">#FFEFF5EA</color>
+    <color name="accent">#FF36A56A</color>
 
     <!-- One paper look for the whole app: warm off-white page, near-black type. -->
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">

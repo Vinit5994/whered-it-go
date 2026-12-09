@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private RollText countdown;
     private RingView ring;
+    /** The sapling in the ring, which grows through the block. */
+    private Plant.PlantView sapling;
     /** Sweep the ring in on this draw (the tab was just opened). */
     private boolean ringIn;
     private long shownNext = Long.MIN_VALUE;
@@ -145,6 +147,7 @@ public class MainActivity extends Activity {
         if (typer != null) { handler.removeCallbacks(typer); typer = null; }
         countdown = null;
         ring = null;
+        sapling = null;
         shownNext = p.nextAt();
         shownPaused = p.paused();
         boolean changed = page != shownPage;
@@ -210,7 +213,14 @@ public class MainActivity extends Activity {
         if (ring == null) return;
         long len = p.interval() * 60_000L;
         long left = next - now;
-        ring.setFraction(left >= len ? 0f : 1f - (float) left / len);
+        float f = left >= len ? 0f : 1f - (float) left / len;
+        ring.setFraction(f);
+        if (sapling != null) sapling.setKind(saplingKind(f), sapling.isAttachedToWindow());
+    }
+
+    /** The sapling's stage this far into a block: a seed, a sprout, a bush, then a little tree. */
+    static int saplingKind(float f) {
+        return f < 0.25f ? Plant.SEED : f < 0.5f ? Plant.SPROUT : f < 0.75f ? Plant.SHRUB : Plant.ROUND;
     }
 
     private int side() { return Ui.screenWidthDp(this) < 360 ? 18 : 24; }
@@ -865,11 +875,13 @@ public class MainActivity extends Activity {
             ring = new RingView(this, small ? 260 : 300, Ui.ACCENT, Ui.ACCENT_2);
             LinearLayout mid = Ui.vbox(this);
             mid.setGravity(Gravity.CENTER);
-            mid.addView(Ui.label(this, "Next check-in", Ui.MUTED));
+            sapling = new Plant.PlantView(this, Plant.SEED, true);
+            mid.addView(sapling, new LinearLayout.LayoutParams(Ui.dp(this, small ? 96 : 110), Ui.dp(this, small ? 86 : 100)));
+            mid.addView(Ui.label(this, "Next check-in", Ui.MUTED), Ui.lpm(this, -2, -2, 0, 4, 0, 0));
             RollText big = new RollText(this);
-            Ui.styleFigure(big, small ? 60 : 72, Ui.INK);
+            Ui.styleFigure(big, small ? 50 : 58, Ui.INK);
             big.setGravity(Gravity.CENTER);
-            big.setTag(small ? 60f : 72f);
+            big.setTag(small ? 50f : 58f);
             TextView sub = Ui.text(this, "", 14, Ui.SUB, Ui.REGULAR);
             sub.setGravity(Gravity.CENTER);
             String rhythm;
@@ -885,11 +897,11 @@ public class MainActivity extends Activity {
                 sub.setText("no active days");
                 rhythm = "No active days picked. Choose some in Settings.";
             }
-            mid.addView(big, Ui.lpm(this, -2, -2, 0, 8, 0, 6));
+            mid.addView(big, Ui.lpm(this, -2, -2, 0, 2, 0, 2));
             mid.addView(sub);
             FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
             ring.addView(mid, ml);
-            if (ringIn) ring.animateIn();
+            if (ringIn) { ring.animateIn(); sapling.grow(500); }
             ring.setContentDescription("Next check-in " + sub.getText());
             LinearLayout hero = Ui.vbox(this);
             hero.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -907,12 +919,22 @@ public class MainActivity extends Activity {
         int total = Math.max(slots, todays.size());
         LinearLayout progress = Ui.vbox(this);
         LinearLayout prog = Ui.hbox(this);
-        prog.addView(label("Today so far"), Ui.weight(1));
+        prog.addView(label("Today's garden"), Ui.weight(1));
         if (total > 0) prog.addView(Ui.text(this, d.done + " of " + total + " done", 13, Ui.MUTED, Ui.MEDIUM));
         progress.addView(prog, Ui.lp(-1, -2));
-        progress.addView(Ui.space(this, 10));
-        progress.addView(segments(todays, Math.min(total, 48)), Ui.lp(-1, Ui.dp(this, 6)));
-        progress.addView(Ui.space(this, 12));
+        progress.addView(Ui.space(this, 6));
+        GardenView garden = new GardenView(this);
+        List<Db.Entry> grown = new ArrayList<>(todays);
+        Collections.reverse(grown);
+        int[] kinds = new int[grown.size()];
+        for (int i = 0; i < kinds.length; i++) kinds[i] = Plant.forEntry(grown.get(i));
+        garden.setPlants(kinds, Math.min(total, 49));
+        if (ringIn) garden.animateIn(700);
+        garden.setContentDescription("Today's garden: " + d.done + " plants grown, " + d.missed + " missed" + (total > 0 ? ", " + total + " plots in all" : ""));
+        progress.addView(garden, Ui.lp(-1, -2));
+        TextView key = Ui.text(this, "Each check-in grows a plant. Five stars grows a blossom tree; a missed one leaves a stump.", 12.5f, Ui.MUTED, Ui.REGULAR);
+        key.setGravity(Gravity.CENTER);
+        progress.addView(key, Ui.lpm(this, -1, -2, 0, 4, 0, 14));
         LinearLayout tiles = Ui.hbox(this);
         tiles.addView(tile(String.valueOf(d.done), "written", Ui.INK), tileLp(false));
         tiles.addView(tile(String.valueOf(d.missed), "missed", d.missed > 0 ? Ui.RED : Ui.INK), tileLp(true));

@@ -45,16 +45,21 @@ public final class ScrollUi {
         int today = ScrollCount.total(a, now);
         int yesterday = ScrollCount.total(a, Fmt.addDays(Fmt.startOfDay(now), -1));
         LinearLayout hero = Ui.vbox(a);
+        // A tree that drops a leaf for every few things scrolled today.
+        LeafTree tree = new LeafTree(a);
+        tree.setCount(today);
+        if (animate) tree.animateIn(350);
+        hero.addView(tree, Ui.lp(-1, -2));
         LinearLayout figRow = Ui.hbox(a);
         figRow.setGravity(Gravity.BOTTOM);
-        TextView big = Ui.figure(a, String.valueOf(today), Ui.screenWidthDp(a) < 360 ? 120 : 150, Ui.INK);
+        TextView big = Ui.figure(a, String.valueOf(today), Ui.screenWidthDp(a) < 360 ? 96 : 112, Ui.INK);
         figRow.addView(big);
         if (animate) Ui.countUp(big, today, 150);
-        TextView unit = Ui.text(a, "scrolled\ntoday", 26, Ui.SUB, Ui.SERIF_ITALIC);
+        TextView unit = Ui.text(a, "scrolled\ntoday", 18, Ui.SUB, Ui.MEDIUM);
         unit.setLineSpacing(0, 0.85f);
-        unit.setPadding(Ui.dp(a, 12), 0, 0, Ui.dp(a, 22));
+        unit.setPadding(Ui.dp(a, 12), 0, 0, Ui.dp(a, 16));
         figRow.addView(unit);
-        hero.addView(figRow, Ui.lpm(a, -1, -2, 0, 6, 0, 10));
+        hero.addView(figRow, Ui.lpm(a, -1, -2, 0, 2, 0, 8));
         String vs;
         int trend = 0;
         if (yesterday == 0 && today == 0) vs = "Nothing yet. Open an app and it starts counting.";
@@ -64,7 +69,7 @@ public final class ScrollUi {
         else vs = "Same as all of yesterday";
         TextView vsv = Ui.text(a, (trend < 0 ? "↓  " : trend > 0 ? "↑  " : "") + vs, 13, trend < 0 ? Ui.GREEN : trend > 0 ? Ui.RED : Ui.SUB, Ui.MEDIUM);
         if (trend != 0) {
-            vsv.setBackground(Ui.round(trend < 0 ? 0xFFE4F6EE : 0xFFFDE9E7, Ui.dp(a, 999)));
+            vsv.setBackground(Ui.round(trend < 0 ? 0xFFE3F4E8 : 0xFFFDE9E3, Ui.dp(a, 999)));
             vsv.setPadding(Ui.dp(a, 12), Ui.dp(a, 6), Ui.dp(a, 12), Ui.dp(a, 6));
         }
         hero.addView(vsv, new LinearLayout.LayoutParams(-2, -2));

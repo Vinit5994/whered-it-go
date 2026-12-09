@@ -123,15 +123,20 @@ public final class CheckInCard {
         quick.addView(quickChip(c, WASTED, WASTED, note, stars, 1));
         card.addView(quick, Ui.lp(-1, -2));
 
-        TextView how = Ui.label(c, "How well did it go?", Ui.DARK_SUB);
-        how.setPadding(0, Ui.dp(c, 26), 0, Ui.dp(c, 6));
+        TextView how = Ui.label(c, "How well did it go?  ·  optional", Ui.DARK_SUB);
+        how.setPadding(0, Ui.dp(c, 22), 0, Ui.dp(c, 2));
         card.addView(how);
+        // The stars, and the plant this block will grow: more stars, a bigger plant.
         LinearLayout starRow = Ui.hbox(c);
+        starRow.setGravity(Gravity.CENTER_VERTICAL);
         starRow.addView(stars, new LinearLayout.LayoutParams(Ui.dp(c, 36 * 5 + 8 * 4 + 16), ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView optional = Ui.text(c, "optional", 13, Ui.MUTED, Ui.REGULAR);
-        optional.setPadding(Ui.dp(c, 12), 0, 0, 0);
-        starRow.addView(optional);
-        card.addView(starRow);
+        starRow.addView(Ui.grow(c));
+        final Plant.PlantView grows = new Plant.PlantView(c, Plant.SPROUT, true);
+        starRow.addView(grows, new LinearLayout.LayoutParams(Ui.dp(c, 78), Ui.dp(c, 78)));
+        stars.setWatcher(new StarRatingView.Listener() {
+            @Override public void onRating(int r) { grows.setKind(r <= 0 ? Plant.SPROUT : Math.min(Plant.BLOOM, r), grows.isAttachedToWindow()); }
+        });
+        card.addView(starRow, Ui.lp(-1, -2));
 
         View flex = new View(c);
         card.addView(flex, new LinearLayout.LayoutParams(1, framed ? Ui.dp(c, 24) : 0, framed ? 0 : 1));
