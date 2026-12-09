@@ -70,6 +70,14 @@ public final class Fmt {
         return c.getTimeInMillis();
     }
 
+    /** That day at a minute of the day (0 to 1440, where 1440 is the next midnight). */
+    public static long atMinute(long dayMs, int minuteOfDay) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(startOfDay(dayMs));
+        c.add(Calendar.MINUTE, minuteOfDay);
+        return c.getTimeInMillis();
+    }
+
     public static String duration(long ms) {
         if (ms < 0) ms = 0;
         long s = ms / 1000;

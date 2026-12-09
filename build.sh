@@ -27,7 +27,7 @@ sed "s#<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">#<
     "$SRC/AndroidManifest.xml" > "$OUT/AndroidManifest.xml"
 
 # 2. Resources -> R.java + resources-only APK
-aapt package -f -m -J "$OUT/gen" -M "$OUT/AndroidManifest.xml" -S "$SRC/res" -I "$ANDROID_JAR" \
+aapt package -f -m -J "$OUT/gen" -M "$OUT/AndroidManifest.xml" -S "$SRC/res" -A "$SRC/assets" -I "$ANDROID_JAR" \
     --min-sdk-version 26 --target-sdk-version 34 --version-code $VERSION_CODE --version-name $VERSION_NAME \
     -F "$OUT/resources.apk"
 

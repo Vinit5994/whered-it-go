@@ -87,8 +87,15 @@ public class BarChartView extends View {
             } else {
                 float bh = Math.max(Ui.dp(getContext(), 10), h * Math.min(1f, v / max) * anim);
                 r.set(cx - bw / 2, bottom - bh, cx + bw / 2, bottom);
-                bar.setColor(i == highlight ? accent : Ui.INK);
+                if (i == highlight) {
+                    int to = accent == Ui.SCROLL ? Ui.SCROLL_2 : accent == Ui.ACCENT ? Ui.ACCENT_2 : accent;
+                    bar.setShader(new android.graphics.LinearGradient(0, r.top, 0, r.bottom, accent, to, android.graphics.Shader.TileMode.CLAMP));
+                } else {
+                    bar.setShader(null);
+                    bar.setColor(0xFF2C2C32);
+                }
                 c.drawRoundRect(r, rad, rad, bar);
+                val.setColor(i == highlight ? Ui.INK : Ui.MUTED);
                 if (anim > 0.95f) c.drawText(whole ? String.valueOf(Math.round(v)) : String.format(Locale.US, "%.1f", v), cx, bottom - bh - Ui.dp(getContext(), 5), val);
             }
             label.setColor(i == highlight ? Ui.INK : Ui.MUTED);

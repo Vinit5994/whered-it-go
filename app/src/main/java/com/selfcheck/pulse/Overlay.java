@@ -25,6 +25,7 @@ public final class Overlay {
     static void show(Context ctx, final long id) {
         dismiss();
         final Context c = new ContextThemeWrapper(ctx.getApplicationContext(), R.style.AppTheme_CheckIn);
+        Ui.init(c);
         final Db.Entry e = Db.get(c).find(id);
         if (e == null) return;
         final WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);

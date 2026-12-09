@@ -61,14 +61,14 @@ public final class PauseUi {
     static TextView pill(final Activity a, final Runnable after) {
         final Prefs p = new Prefs(a);
         final boolean paused = p.paused();
-        TextView t = Ui.text(a, paused ? "Resume" : "Pause", 15, paused ? 0xFFFFFFFF : Ui.INK, Ui.MEDIUM);
+        TextView t = Ui.text(a, paused ? "Resume" : "Pause", 15, paused ? Ui.ON_INK : Ui.INK, Ui.MEDIUM);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(Ui.dp(a, 44));
         t.setPadding(Ui.dp(a, 14), 0, Ui.dp(a, 18), 0);
         GradientDrawable bg = paused ? Ui.round(Ui.INK, Ui.dp(a, 999))
                 : Ui.roundStroke(Ui.SURFACE, Ui.dp(a, 999), Ui.dp(a, 1), Ui.STROKE);
         t.setBackground(Ui.ripple(bg, Ui.dp(a, 999), paused ? 0x33FFFFFF : 0x22000000));
-        Icon icon = new Icon(a, paused, paused ? 0xFFFFFFFF : Ui.INK);
+        Icon icon = new Icon(a, paused, paused ? Ui.ON_INK : Ui.INK);
         icon.setBounds(0, 0, Ui.dp(a, 14), Ui.dp(a, 14));
         t.setCompoundDrawables(icon, null, null, null);
         t.setCompoundDrawablePadding(Ui.dp(a, 8));
@@ -92,7 +92,7 @@ public final class PauseUi {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout sheet = Ui.vbox(a);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Ui.BG);
+        bg.setColor(Ui.SHEET);
         float r = Ui.dp(a, 28);
         bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         sheet.setBackground(bg);
@@ -105,7 +105,7 @@ public final class PauseUi {
         hl.gravity = Gravity.CENTER_HORIZONTAL;
         sheet.addView(handle, hl);
         sheet.addView(Ui.space(a, 20));
-        sheet.addView(Ui.title(a, "Pause reminders", 26, Ui.INK));
+        sheet.addView(Ui.title(a, "Pause *reminders*", 34, Ui.INK));
         TextView sub = Ui.text(a, "No buzz and no pop-up while paused.", 15, Ui.SUB, Ui.REGULAR);
         sub.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 16));
         sheet.addView(sub);
@@ -157,7 +157,7 @@ public final class PauseUi {
             w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
             w.setGravity(Gravity.BOTTOM);
             w.setWindowAnimations(android.R.style.Animation_InputMethod);
-            w.setDimAmount(0.35f);
+            w.setDimAmount(0.6f);
         }
         d.show();
     }

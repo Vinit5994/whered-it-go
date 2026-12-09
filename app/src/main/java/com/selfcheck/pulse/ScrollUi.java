@@ -42,25 +42,49 @@ public final class ScrollUi {
         int today = ScrollCount.total(a, now);
         int yesterday = ScrollCount.total(a, Fmt.addDays(Fmt.startOfDay(now), -1));
         LinearLayout hero = Ui.vbox(a);
-        hero.addView(Ui.label(a, "Scrolled today", Ui.MUTED));
-        hero.addView(Ui.space(a, 4));
-        TextView big = Ui.title(a, String.valueOf(today), 96, Ui.INK);
-        big.setLetterSpacing(-0.05f);
-        big.setIncludeFontPadding(false);
-        big.setMaxLines(1);
-        hero.addView(big);
-        hero.addView(Ui.space(a, 6));
+        LinearLayout figRow = Ui.hbox(a);
+        figRow.setGravity(Gravity.BOTTOM);
+        TextView big = Ui.figure(a, String.valueOf(today), Ui.screenWidthDp(a) < 360 ? 120 : 150, Ui.INK);
+        figRow.addView(big);
+        TextView unit = Ui.text(a, "scrolled\ntoday", 26, Ui.SUB, Ui.SERIF_ITALIC);
+        unit.setLineSpacing(0, 0.85f);
+        unit.setPadding(Ui.dp(a, 12), 0, 0, Ui.dp(a, 22));
+        figRow.addView(unit);
+        hero.addView(figRow, Ui.lpm(a, -1, -2, 0, 6, 0, 10));
         String vs;
+        int trend = 0;
         if (yesterday == 0 && today == 0) vs = "Nothing yet. Open an app and it starts counting.";
         else if (yesterday == 0) vs = "Reels, posts, stories, Shorts and pins together";
-        else if (today < yesterday) vs = (yesterday - today) + " fewer than yesterday so far";
-        else if (today > yesterday) vs = (today - yesterday) + " more than all of yesterday";
+        else if (today < yesterday) { vs = (yesterday - today) + " fewer than yesterday so far"; trend = -1; }
+        else if (today > yesterday) { vs = (today - yesterday) + " more than all of yesterday"; trend = 1; }
         else vs = "Same as all of yesterday";
-        hero.addView(Ui.text(a, vs, 16, Ui.SUB, Ui.REGULAR));
+        TextView vsv = Ui.text(a, (trend < 0 ? "↓  " : trend > 0 ? "↑  " : "") + vs, 13, trend < 0 ? Ui.GREEN : trend > 0 ? Ui.RED : Ui.SUB, Ui.MEDIUM);
+        if (trend != 0) {
+            vsv.setBackground(Ui.round(trend < 0 ? 0x1F41D99A : 0x1FFF5A4E, Ui.dp(a, 999)));
+            vsv.setPadding(Ui.dp(a, 12), Ui.dp(a, 6), Ui.dp(a, 12), Ui.dp(a, 6));
+        }
+        hero.addView(vsv, new LinearLayout.LayoutParams(-2, -2));
         hero.setContentDescription("Scrolled today: " + today + ". " + vs);
         col.addView(hero, Ui.lp(-1, -2));
         anim.add(hero);
         col.addView(Ui.space(a, 24));
+
+        // Each app's share of today, as one bar
+        int on = 0;
+        for (ScrollCount.App app : ScrollCount.APPS) if (ScrollCount.appOn(a, app.pkg)) on++;
+        int[] vals = new int[on], cols = new int[on];
+        int k = 0;
+        for (ScrollCount.App app : ScrollCount.APPS) {
+            if (!ScrollCount.appOn(a, app.pkg)) continue;
+            vals[k] = ScrollCount.appTotal(a, app, now);
+            cols[k++] = app.color;
+        }
+        StackBar share = new StackBar(a);
+        share.setData(vals, cols);
+        share.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        col.addView(share, Ui.lp(-1, -2));
+        anim.add(share);
+        col.addView(Ui.space(a, 14));
 
         // One row per app
         LinearLayout apps = Ui.group(a);
@@ -118,20 +142,20 @@ public final class ScrollUi {
 
     private static View appRow(Activity a, ScrollCount.App app, long now) {
         LinearLayout row = Ui.hbox(a);
-        row.setMinimumHeight(Ui.dp(a, 68));
-        row.setPadding(0, Ui.dp(a, 12), 0, Ui.dp(a, 12));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.dp(a, 36), Ui.dp(a, 36));
+        row.setMinimumHeight(Ui.dp(a, 72));
+        row.setPadding(0, Ui.dp(a, 14), 0, Ui.dp(a, 14));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.dp(a, 40), Ui.dp(a, 40));
         bl.rightMargin = Ui.dp(a, 14);
-        row.addView(badge(a, app, 36), bl);
+        row.addView(badge(a, app, 40), bl);
         LinearLayout texts = Ui.vbox(a);
-        texts.addView(Ui.text(a, app.name, 16, Ui.INK, Ui.MEDIUM));
+        texts.addView(Ui.heading(a, app.name, 16, Ui.INK));
         TextView d = Ui.text(a, ScrollCount.breakdown(a, app, now), 13, Ui.MUTED, Ui.REGULAR);
         d.setMaxLines(2);
         d.setEllipsize(TextUtils.TruncateAt.END);
         texts.addView(d);
         row.addView(texts, Ui.weight(1));
         int n = ScrollCount.appTotal(a, app, now);
-        TextView num = Ui.title(a, String.valueOf(n), 24, n > 0 ? Ui.INK : Ui.MID);
+        TextView num = Ui.figure(a, String.valueOf(n), 34, n > 0 ? Ui.INK : Ui.MID);
         num.setPadding(Ui.dp(a, 10), 0, 0, 0);
         row.addView(num);
         row.setContentDescription(app.name + ": " + n + ". " + ScrollCount.breakdown(a, app, now));
@@ -162,14 +186,14 @@ public final class ScrollUi {
     /** Shown on the Scroll tab before it counts: either not chosen yet, or one step left. */
     static View offCard(final Activity a, boolean chosen, final Runnable setUp) {
         LinearLayout card = Ui.vbox(a);
-        card.setBackground(Ui.round(Ui.SURFACE, Ui.dp(a, 24)));
-        int pd = Ui.dp(a, 22);
+        card.setBackground(Ui.card(a, 28));
+        int pd = Ui.dp(a, 24);
         card.setPadding(pd, pd, pd, pd);
-        card.addView(PartIcon.view(a, PartIcon.SCROLL, 48));
-        card.addView(Ui.space(a, 18));
+        card.addView(PartIcon.view(a, PartIcon.SCROLL, 52));
+        card.addView(Ui.space(a, 22));
         card.addView(Ui.label(a, chosen ? "One step left" : "Not set up", Ui.SCROLL));
-        card.addView(Ui.space(a, 6));
-        card.addView(Ui.title(a, chosen ? "Turn on the counter" : "Count what you scroll", 28, Ui.INK));
+        card.addView(Ui.space(a, 8));
+        card.addView(Ui.title(a, chosen ? "Turn on the *counter*" : "Count what you *scroll*", 36, Ui.INK));
         TextView sub = Ui.text(a, chosen
                 ? "Android only lets an app notice scrolling through Accessibility. You switch it on once, in your phone's settings."
                 : "See how many reels, posts, stories, Shorts and pins you go through each day, with a quick count when you open one of these apps.",
@@ -231,7 +255,7 @@ public final class ScrollUi {
     static View statusRow(Activity a) {
         boolean on = ScrollCount.serviceOn(a);
         LinearLayout row = Ui.hbox(a);
-        row.setBackground(Ui.round(on ? 0xFFE3F4EC : Ui.SCROLL_SOFT, Ui.dp(a, 16)));
+        row.setBackground(Ui.round(on ? 0xFF102A20 : Ui.SCROLL_SOFT, Ui.dp(a, 16)));
         row.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
         row.setMinimumHeight(Ui.dp(a, 52));
         View dot = new View(a);
@@ -323,7 +347,7 @@ public final class ScrollUi {
     static void howTo(final Activity a) {
         final Dialog d = new Dialog(a);
         LinearLayout sheet = sheet(a, d);
-        sheet.addView(Ui.title(a, "Turn on the counter", 26, Ui.INK));
+        sheet.addView(Ui.title(a, "Turn on the *counter*", 34, Ui.INK));
         TextView sub = Ui.text(a, "Android lets an app notice scrolling only through Accessibility, so it's switched on there.", 15, Ui.SUB, Ui.REGULAR);
         sub.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 16));
         sheet.addView(sub);
@@ -348,7 +372,7 @@ public final class ScrollUi {
     static void whatItSees(final Activity a) {
         final Dialog d = new Dialog(a);
         LinearLayout sheet = sheet(a, d);
-        sheet.addView(Ui.title(a, "What it sees", 26, Ui.INK));
+        sheet.addView(Ui.title(a, "What it *sees*", 34, Ui.INK));
         TextView sub = Ui.text(a, "The names of the last screens that scrolled in each app. Scroll a bit in an app, then come back. If a feed you watched shows \"not counted\", this list shows what to fix.", 15, Ui.SUB, Ui.REGULAR);
         sub.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 16));
         sheet.addView(sub);
@@ -378,7 +402,7 @@ public final class ScrollUi {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout sheet = Ui.vbox(a);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Ui.BG);
+        bg.setColor(Ui.SHEET);
         float r = Ui.dp(a, 28);
         bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         sheet.setBackground(bg);
@@ -401,7 +425,7 @@ public final class ScrollUi {
             w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
             w.setGravity(Gravity.BOTTOM);
             w.setWindowAnimations(android.R.style.Animation_InputMethod);
-            w.setDimAmount(0.35f);
+            w.setDimAmount(0.6f);
         }
         d.show();
     }

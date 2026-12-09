@@ -20,40 +20,71 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Colours, shapes and small view builders for the calm off-white look. */
+/**
+ * The look: a near-black page, warm white type, an editorial serif for headlines and big numbers,
+ * and one glowing colour per part (ember for Time, violet for Scroll).
+ */
 public final class Ui {
     private Ui() {}
 
-    // Light screens
-    public static final int BG = 0xFFF4F3EF;
-    public static final int SURFACE = 0xFFFFFFFF;
-    public static final int INK = 0xFF111111;
-    public static final int SUB = 0xFF4A4945;
-    public static final int MUTED = 0xFF6B6A66;
-    public static final int LINE = 0xFFDAD8D1;
-    public static final int LINE_SOFT = 0xFFECEAE4;
-    public static final int STROKE = 0xFFCFCDC6;
-    public static final int MID = 0xFFB9B7B0;
-    public static final int TRACK = 0xFFE8E6E0;
-    public static final int ACCENT = 0xFFFF5B2E;
-    public static final int GREEN = 0xFF1F9D6B;
-    public static final int RED = 0xFFC4361B;
-    /** The Scroll part's colour, so it never looks like the Time part (orange). */
-    public static final int SCROLL = 0xFF4F46E5;
-    public static final int SCROLL_SOFT = 0xFFE8E7FB;
+    // Page and surfaces
+    public static final int BG = 0xFF0B0B0D;
+    public static final int SURFACE = 0xFF151518;
+    public static final int SURFACE_2 = 0xFF1C1C20;
+    /** Bottom sheets sit a step above the page. */
+    public static final int SHEET = 0xFF111114;
+    public static final int INK = 0xFFF5F2EC;
+    /** Text on an INK (warm white) fill. */
+    public static final int ON_INK = 0xFF0B0B0D;
+    public static final int SUB = 0xFFAEABA5;
+    public static final int MUTED = 0xFF77746F;
+    public static final int LINE = 0xFF27272C;
+    public static final int LINE_SOFT = 0xFF202024;
+    public static final int STROKE = 0xFF34343A;
+    public static final int MID = 0xFF4A4A50;
+    public static final int TRACK = 0xFF1C1C20;
+    /** Time: ember, glowing into rose. */
+    public static final int ACCENT = 0xFFFF6B3D;
+    public static final int ACCENT_2 = 0xFFFF3D77;
+    public static final int GREEN = 0xFF41D99A;
+    public static final int RED = 0xFFFF5A4E;
+    /** Scroll: violet, glowing into blue, so it never looks like the Time part. */
+    public static final int SCROLL = 0xFF8D7BFF;
+    public static final int SCROLL_2 = 0xFF4C7DFF;
+    public static final int SCROLL_SOFT = 0xFF1D1A33;
 
-    // The dark check-in screen
-    public static final int DARK = 0xFF111111;
-    public static final int DARK_FIELD = 0xFF1C1C1B;
-    public static final int DARK_LINE = 0xFF3A3936;
-    public static final int DARK_SUB = 0xFFA3A29E;
-    public static final int DARK_SOFT = 0xFFD6D5D0;
+    // The check-in screen (the same night look, one step darker)
+    public static final int DARK = 0xFF070708;
+    public static final int DARK_FIELD = 0xFF151518;
+    public static final int DARK_LINE = 0xFF2E2E33;
+    public static final int DARK_SUB = 0xFFA3A09A;
+    public static final int DARK_SOFT = 0xFFD9D6D0;
 
     public static final String APP_NAME = "Where'd It Go?";
 
-    public static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-    public static final Typeface REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
-    public static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
+    public static Typeface REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
+    public static Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    public static Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
+    /** Editorial serif for headlines and big numbers. */
+    public static Typeface SERIF = Typeface.create("serif", Typeface.NORMAL);
+    public static Typeface SERIF_ITALIC = Typeface.create("serif", Typeface.ITALIC);
+    private static boolean fontsLoaded;
+
+    /** Loads the bundled fonts (Inter, Instrument Serif) once; falls back to the phone's own if they can't be read. */
+    public static void init(Context c) {
+        if (fontsLoaded) return;
+        fontsLoaded = true;
+        try {
+            android.content.res.AssetManager am = c.getApplicationContext().getAssets();
+            REGULAR = Typeface.createFromAsset(am, "fonts/Inter-Regular.otf");
+            MEDIUM = Typeface.createFromAsset(am, "fonts/Inter-Medium.otf");
+            BOLD = Typeface.createFromAsset(am, "fonts/Inter-SemiBold.otf");
+            SERIF = Typeface.createFromAsset(am, "fonts/InstrumentSerif-Regular.ttf");
+            SERIF_ITALIC = Typeface.createFromAsset(am, "fonts/InstrumentSerif-Italic.ttf");
+        } catch (RuntimeException e) {
+            // Keep the system fonts.
+        }
+    }
 
     public static int dp(Context c, float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
@@ -76,7 +107,19 @@ public final class Ui {
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, round(0xFFFFFFFF, radiusPx));
     }
 
-    public static Drawable ripple(Drawable content, float radiusPx) { return ripple(content, radiusPx, 0x22000000); }
+    public static Drawable ripple(Drawable content, float radiusPx) { return ripple(content, radiusPx, 0x1FFFFFFF); }
+
+    /** Left-to-right gradient fill, for a part's glowing buttons and bars. */
+    public static GradientDrawable gradient(int from, int to, float radiusPx) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{from, to});
+        g.setCornerRadius(radiusPx);
+        return g;
+    }
+
+    /** A surface card: dark fill with a hairline edge. */
+    public static GradientDrawable card(Context c, float radiusDp) {
+        return roundStroke(SURFACE, dp(c, radiusDp), Math.max(1, dp(c, 1)), LINE);
+    }
 
     public static TextView text(Context c, CharSequence s, float sp, int color, Typeface tf) {
         TextView t = new TextView(c);
@@ -87,19 +130,61 @@ public final class Ui {
         return t;
     }
 
-    /** Big headline with tight letter spacing. */
+    /** Headline in the serif. Words wrapped in *stars* are set in italics, e.g. "See where your day *goes*". */
     public static TextView title(Context c, CharSequence s, float sp, int color) {
-        TextView t = text(c, s, sp, color, MEDIUM);
-        t.setLetterSpacing(-0.03f);
-        t.setLineSpacing(0, 1.02f);
+        TextView t = text(c, italics(s), sp, color, SERIF);
+        t.setLetterSpacing(-0.01f);
+        t.setLineSpacing(0, 0.92f);
         return t;
+    }
+
+    /** Small heading in the sans, for card and row titles. */
+    public static TextView heading(Context c, CharSequence s, float sp, int color) {
+        TextView t = text(c, s, sp, color, BOLD);
+        t.setLetterSpacing(-0.01f);
+        return t;
+    }
+
+    /** Big figure in the serif (a countdown, a count). */
+    public static TextView figure(Context c, CharSequence s, float sp, int color) {
+        TextView t = text(c, s, sp, color, SERIF);
+        t.setLetterSpacing(-0.02f);
+        t.setIncludeFontPadding(false);
+        t.setMaxLines(1);
+        return t;
+    }
+
+    /** Turns *word* into an italic span in the serif. */
+    public static CharSequence italics(CharSequence s) {
+        String str = String.valueOf(s);
+        if (str.indexOf('*') < 0) return s;
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+        boolean on = false;
+        int start = 0;
+        for (int i = 0; i < str.length(); i++) {
+            char ch = str.charAt(i);
+            if (ch == '*') {
+                if (on) b.setSpan(new FaceSpan(SERIF_ITALIC), start, b.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                else start = b.length();
+                on = !on;
+            } else b.append(ch);
+        }
+        return b;
+    }
+
+    /** Sets a typeface on part of a text (TypefaceSpan(Typeface) needs Android 9). */
+    public static final class FaceSpan extends android.text.style.MetricAffectingSpan {
+        private final Typeface tf;
+        public FaceSpan(Typeface tf) { this.tf = tf; }
+        @Override public void updateDrawState(android.text.TextPaint p) { p.setTypeface(tf); }
+        @Override public void updateMeasureState(android.text.TextPaint p) { p.setTypeface(tf); }
     }
 
     /** Small uppercase label above a section. */
     public static TextView label(Context c, String s, int color) {
-        TextView t = text(c, s, 13, color, MEDIUM);
+        TextView t = text(c, s, 11.5f, color, MEDIUM);
         t.setAllCaps(true);
-        t.setLetterSpacing(0.06f);
+        t.setLetterSpacing(0.14f);
         return t;
     }
 
@@ -146,21 +231,26 @@ public final class Ui {
         b.setMinHeight(dp(c, heightDp));
         b.setPadding(dp(c, 20), 0, dp(c, 20), 0);
         GradientDrawable shape = stroke == 0 ? round(bg, dp(c, 999)) : roundStroke(bg, dp(c, 999), dp(c, 1), stroke);
-        b.setBackground(ripple(shape, dp(c, 999), fg == INK ? 0x22000000 : 0x33FFFFFF));
+        b.setBackground(ripple(shape, dp(c, 999), fg == ON_INK ? 0x22000000 : 0x33FFFFFF));
         b.setClickable(true);
         b.setFocusable(true);
         pressable(b);
         return b;
     }
 
-    /** Solid black pill, the one main action on a light screen. */
-    public static TextView primaryButton(Context c, String label) { return pill(c, label, INK, 0xFFFFFFFF, 0, 56, 17); }
+    /** Warm white pill, the one main action on a screen. */
+    public static TextView primaryButton(Context c, String label) { return pill(c, label, INK, ON_INK, 0, 58, 16); }
 
-    /** Solid pill in a part's colour (indigo for Scroll). */
-    public static TextView colorButton(Context c, String label, int color) { return pill(c, label, color, 0xFFFFFFFF, 0, 56, 17); }
+    /** Glowing gradient pill in a part's colours (violet for Scroll, ember for Time). */
+    public static TextView colorButton(Context c, String label, int color) {
+        TextView b = pill(c, label, color, 0xFFFFFFFF, 0, 58, 16);
+        int to = color == SCROLL ? SCROLL_2 : color == ACCENT ? ACCENT_2 : color;
+        b.setBackground(ripple(gradient(color, to, dp(c, 999)), dp(c, 999), 0x33FFFFFF));
+        return b;
+    }
 
-    /** Orange pill used on the dark check-in screen. */
-    public static TextView accentButton(Context c, String label) { return pill(c, label, ACCENT, INK, 0, 56, 17); }
+    /** Ember pill used on the check-in screen. */
+    public static TextView accentButton(Context c, String label) { return colorButton(c, label, ACCENT); }
 
     /** Thin black outline pill. */
     public static TextView outlineButton(Context c, String label) { return pill(c, label, 0x00000000, INK, INK, 52, 16); }
@@ -195,8 +285,8 @@ public final class Ui {
         Context c = t.getContext();
         t.setSelected(selected);
         if (selected) {
-            t.setBackground(ripple(round(INK, dp(c, 999)), dp(c, 999), 0x33FFFFFF));
-            t.setTextColor(0xFFFFFFFF);
+            t.setBackground(ripple(round(INK, dp(c, 999)), dp(c, 999), 0x22000000));
+            t.setTextColor(ON_INK);
         } else {
             t.setBackground(ripple(roundStroke(0x00000000, dp(c, 999), dp(c, 1), STROKE), dp(c, 999)));
             t.setTextColor(INK);
@@ -215,10 +305,10 @@ public final class Ui {
         return t;
     }
 
-    /** White rounded group that holds settings rows. */
+    /** Dark rounded group with a hairline edge that holds settings rows. */
     public static LinearLayout group(Context c) {
         LinearLayout l = vbox(c);
-        l.setBackground(round(SURFACE, dp(c, 20)));
+        l.setBackground(card(c, 22));
         l.setPadding(dp(c, 16), 0, dp(c, 16), 0);
         return l;
     }
@@ -324,9 +414,7 @@ public final class Ui {
 
     /** Big number that shrinks to fit the width of any phone instead of being cut off. */
     public static TextView fitTitle(Context c, CharSequence s, int maxSp, int minSp, int color) {
-        TextView t = title(c, s, maxSp, color);
-        t.setMaxLines(1);
-        t.setIncludeFontPadding(false);
+        TextView t = figure(c, s, maxSp, color);
         t.setAutoSizeTextTypeUniformWithConfiguration(minSp, maxSp, 2, TypedValue.COMPLEX_UNIT_SP);
         return t;
     }

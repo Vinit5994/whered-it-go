@@ -12,7 +12,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/res/com/android/tools" "$OUT/assets
 LIBS="$(ls "$ROBO_LIBS"/*.jar | tr '\n' ':')"
 cat > "$OUT/res/com/android/tools/test_config.properties" <<CFG
 android_merged_manifest=$ROOT/build/AndroidManifest.xml
-android_merged_assets=$OUT/assets
+android_merged_assets=$ROOT/app/src/main/assets
 android_resource_apk=$ROOT/build/resources.apk
 android_custom_package=com.selfcheck.pulse
 CFG

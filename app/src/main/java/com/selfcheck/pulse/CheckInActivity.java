@@ -30,6 +30,7 @@ public class CheckInActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.init(this);
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
@@ -130,7 +131,7 @@ public class CheckInActivity extends Activity {
         View dot = new View(this);
         dot.setBackground(Ui.round(Ui.ACCENT, Ui.dp(this, 36)));
         done.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 72), Ui.dp(this, 72)));
-        TextView t = Ui.title(this, "Saved", 32, 0xFFFFFFFF);
+        TextView t = Ui.title(this, "*Saved.*", 40, Ui.INK);
         t.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 6));
         done.addView(t);
         TextView s = Ui.text(this, rating > 0 ? Ui.stars(rating) : "Back to it.", 18, rating > 0 ? Ui.ACCENT : Ui.DARK_SUB, Ui.MEDIUM);

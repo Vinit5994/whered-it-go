@@ -178,7 +178,7 @@ public class AppFlowTest {
         assertTrue(has(root, "Turn on the counter from the Scroll tab"));
         text(root, "Start").performClick();
         idle();
-        assertTrue(has(root, "Next check-in in"));
+        assertTrue(has(root, "Next check-in"));
         assertTrue(has(root, "Log what I just did"));
         assertTrue(has(root, "Pause"));
         AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
@@ -231,7 +231,7 @@ public class AppFlowTest {
         text(root, "Resume now").performClick();
         idle();
         assertTrue(new Prefs(app).enabled());
-        assertTrue(has(root, "Next check-in in"));
+        assertTrue(has(root, "Next check-in"));
     }
 
     @Test public void pauseForAnHourSkipsRingsThenComesBack() {
@@ -490,6 +490,6 @@ public class AppFlowTest {
         assertNotNull(shadowOf(am).peekNextScheduledAlarm());
         text(root, "Start").performClick();
         idle();
-        assertTrue(has(root, "Next check-in in"));
+        assertTrue(has(root, "Next check-in"));
     }
 }

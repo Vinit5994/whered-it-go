@@ -60,7 +60,7 @@ public final class CheckInCard {
     public static LinearLayout build(final Context c, final Db.Entry e, boolean showLater, boolean framed, final Callback cb) {
         final LinearLayout card = Ui.vbox(c);
         if (framed) {
-            card.setBackground(Ui.roundStroke(Ui.DARK, Ui.dp(c, 28), Ui.dp(c, 1), Ui.DARK_LINE));
+            card.setBackground(Ui.roundStroke(Ui.SHEET, Ui.dp(c, 28), Ui.dp(c, 1), Ui.STROKE));
             int pad = Ui.dp(c, 22);
             card.setPadding(pad, pad, pad, Ui.dp(c, 12));
             card.setElevation(Ui.dp(c, 16));
@@ -69,11 +69,11 @@ public final class CheckInCard {
         // Top line: orange dot + the time block, "Later" on the right for the pop-up.
         LinearLayout head = Ui.hbox(c);
         View dot = new View(c);
-        dot.setBackground(Ui.round(Ui.ACCENT, Ui.dp(c, 5)));
+        dot.setBackground(Ui.gradient(Ui.ACCENT, Ui.ACCENT_2, Ui.dp(c, 5)));
         head.addView(dot, new LinearLayout.LayoutParams(Ui.dp(c, 10), Ui.dp(c, 10)));
         String when = e == null ? "Right now" : Fmt.range(c, e.blockStart, e.slot);
         if (e != null && !Fmt.sameDayMs(e.slot, System.currentTimeMillis())) when = Fmt.day(e.slot) + ", " + when;
-        TextView range = Ui.text(c, when, 15, 0xFFFFFFFF, Ui.MEDIUM);
+        TextView range = Ui.text(c, when, 15, Ui.INK, Ui.MEDIUM);
         range.setPadding(Ui.dp(c, 10), 0, 0, 0);
         head.addView(range, Ui.weight(1));
         if (showLater) {
@@ -88,14 +88,16 @@ public final class CheckInCard {
         }
         card.addView(head, Ui.lp(-1, Ui.dp(c, 44)));
 
-        TextView title = Ui.title(c, question(e), framed ? 28 : 34, 0xFFFFFFFF);
+        int qm = minutes(e);
+        TextView title = Ui.title(c, "What did you do in the last *" + qm + " " + Ui.minutesWord(qm) + "?*",
+                framed ? 32 : 40, Ui.INK);
         title.setPadding(0, Ui.dp(c, framed ? 12 : 20), 0, Ui.dp(c, 16));
         card.addView(title);
 
         final EditText note = new EditText(c);
         note.setHint("Be honest, one line is enough");
-        note.setHintTextColor(0xFF8A8984);
-        note.setTextColor(0xFFFFFFFF);
+        note.setHintTextColor(Ui.MUTED);
+        note.setTextColor(Ui.INK);
         note.setTextSize(18);
         note.setTypeface(Ui.REGULAR);
         note.setLineSpacing(0, 1.15f);
@@ -126,7 +128,7 @@ public final class CheckInCard {
         card.addView(how);
         LinearLayout starRow = Ui.hbox(c);
         starRow.addView(stars, new LinearLayout.LayoutParams(Ui.dp(c, 36 * 5 + 8 * 4 + 16), ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView optional = Ui.text(c, "optional", 13, 0xFF8A8984, Ui.REGULAR);
+        TextView optional = Ui.text(c, "optional", 13, Ui.MUTED, Ui.REGULAR);
         optional.setPadding(Ui.dp(c, 12), 0, 0, 0);
         starRow.addView(optional);
         card.addView(starRow);

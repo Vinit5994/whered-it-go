@@ -1,0 +1,78 @@
+package com.selfcheck.pulse;
+
+import android.content.Context;
+import android.graphics.BlurMaskFilter;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.SweepGradient;
+import android.view.View;
+
+/**
+ * The Time hero: a ring that fills as the current block passes, in an ember gradient with a soft glow,
+ * and a bright dot where it has got to. Its children (the countdown) sit in the middle.
+ */
+public class RingView extends android.widget.FrameLayout {
+    private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF r = new RectF();
+    private float fraction;
+    private final int from, to;
+    private final int sizeDp;
+
+    public RingView(Context c, int sizeDp, int from, int to) {
+        super(c);
+        this.sizeDp = sizeDp;
+        this.from = from;
+        this.to = to;
+        setWillNotDraw(false);
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        float sw = Ui.dp(c, 10);
+        track.setStyle(Paint.Style.STROKE);
+        track.setStrokeWidth(sw);
+        track.setColor(Ui.SURFACE_2);
+        arc.setStyle(Paint.Style.STROKE);
+        arc.setStrokeWidth(sw);
+        arc.setStrokeCap(Paint.Cap.ROUND);
+        glow.setStyle(Paint.Style.STROKE);
+        glow.setStrokeWidth(sw * 2.2f);
+        glow.setStrokeCap(Paint.Cap.ROUND);
+        glow.setMaskFilter(new BlurMaskFilter(Ui.dp(c, 18), BlurMaskFilter.Blur.NORMAL));
+        dot.setColor(0xFFFFFFFF);
+    }
+
+    /** How much of the block has passed, 0 to 1. */
+    public void setFraction(float f) {
+        fraction = Math.max(0f, Math.min(1f, f));
+        invalidate();
+    }
+
+    @Override protected void onMeasure(int w, int h) {
+        int avail = MeasureSpec.getSize(w);
+        int s = Math.min(Ui.dp(getContext(), sizeDp), avail > 0 ? avail : Integer.MAX_VALUE);
+        super.onMeasure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY));
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        float s = Math.min(getWidth(), getHeight());
+        float pad = Ui.dp(getContext(), 26);
+        r.set(pad, pad, s - pad, s - pad);
+        c.drawOval(r, track);
+        float sweep = Math.max(2f, 360f * fraction);
+        SweepGradient g = new SweepGradient(s / 2, s / 2, new int[]{from, to, from}, new float[]{0f, Math.max(0.05f, fraction), 1f});
+        Matrix m = new Matrix();
+        m.setRotate(-90, s / 2, s / 2);
+        g.setLocalMatrix(m);
+        arc.setShader(g);
+        glow.setShader(g);
+        glow.setAlpha(110);
+        c.drawArc(r, -90, sweep, false, glow);
+        c.drawArc(r, -90, sweep, false, arc);
+        double ang = Math.toRadians(-90 + sweep);
+        float cx = (float) (s / 2 + Math.cos(ang) * r.width() / 2), cy = (float) (s / 2 + Math.sin(ang) * r.height() / 2);
+        c.drawCircle(cx, cy, Ui.dp(getContext(), 4), dot);
+    }
+}

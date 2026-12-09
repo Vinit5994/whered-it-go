@@ -45,10 +45,10 @@ public class MainActivity extends Activity {
     private SettingsUi settingsUi;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView countdown;
+    private RingView ring;
     private long shownNext = Long.MIN_VALUE;
     private boolean shownPaused;
     private final List<TextView> navLabels = new ArrayList<>();
-    private final List<View> navDots = new ArrayList<>();
     private boolean monthView;
     private boolean timeHistory;
     private long openDay = -1;
@@ -64,7 +64,12 @@ public class MainActivity extends Activity {
             if (page == TAB_TIME && !timeHistory && p.timeOn()) {
                 long next = p.nextAt();
                 if (next != shownNext || p.paused() != shownPaused) render();
-                else if (countdown != null && next > 0) setBig(countdown, Fmt.duration(next - System.currentTimeMillis()));
+                else if (countdown != null && next > 0) {
+                    long now = System.currentTimeMillis();
+                    String d = Fmt.duration(next - now);
+                    if (!d.contentEquals(countdown.getText())) countdown.setText(d);
+                    updateRing(next, now);
+                }
             }
             handler.postDelayed(this, 1000);
         }
@@ -76,6 +81,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.init(this);
         p = new Prefs(this);
         Notifier.ensureChannel(this);
         Db.get(this).dedupe();
@@ -134,6 +140,7 @@ public class MainActivity extends Activity {
     private void render() {
         if (typer != null) { handler.removeCallbacks(typer); typer = null; }
         countdown = null;
+        ring = null;
         shownNext = p.nextAt();
         shownPaused = p.paused();
         boolean changed = page != shownPage;
@@ -149,14 +156,29 @@ public class MainActivity extends Activity {
         if (changed && shownPage >= 0) Ui.pageIn(v, dir);
         for (int i = 0; i < navLabels.size(); i++) {
             boolean sel = i == page;
-            navLabels.get(i).setTextColor(sel ? Ui.INK : Ui.MUTED);
-            navLabels.get(i).setTypeface(sel ? Ui.BOLD : Ui.MEDIUM);
-            View dot = navDots.get(i);
-            boolean wasVisible = dot.getVisibility() == View.VISIBLE;
-            dot.setVisibility(sel ? View.VISIBLE : View.INVISIBLE);
-            if (sel && !wasVisible) Ui.pop(dot, 0);
+            TextView t = navLabels.get(i);
+            View item = (View) t.getParent();
+            int r = Ui.dp(this, 999);
+            if (sel) {
+                item.setBackground(i == TAB_TIME ? Ui.gradient(Ui.ACCENT, Ui.ACCENT_2, r)
+                        : i == TAB_SCROLL ? Ui.gradient(Ui.SCROLL, Ui.SCROLL_2, r) : Ui.round(Ui.INK, r));
+                t.setTextColor(i == TAB_SETTINGS ? Ui.ON_INK : 0xFFFFFFFF);
+            } else {
+                item.setBackground(Ui.ripple(Ui.round(0x00000000, r), r));
+                t.setTextColor(Ui.MUTED);
+            }
+            t.setTypeface(sel ? Ui.BOLD : Ui.MEDIUM);
+            item.setSelected(sel);
         }
         shownPage = page;
+    }
+
+    /** How far through the current block we are, for the ring. */
+    private void updateRing(long next, long now) {
+        if (ring == null) return;
+        long len = p.interval() * 60_000L;
+        long left = next - now;
+        ring.setFraction(left >= len ? 0f : 1f - (float) left / len);
     }
 
     private int side() { return Ui.screenWidthDp(this) < 360 ? 18 : 24; }
@@ -197,15 +219,17 @@ public class MainActivity extends Activity {
     private View header(String title, String subtitle, boolean pausePill) {
         LinearLayout top = Ui.hbox(this);
         LinearLayout texts = Ui.vbox(this);
-        TextView t = Ui.title(this, title, 32, Ui.INK);
-        t.setMaxLines(1);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        texts.addView(t);
         if (subtitle != null) {
-            TextView s = Ui.text(this, subtitle, 14, Ui.SUB, Ui.MEDIUM);
+            TextView s = Ui.label(this, subtitle, Ui.MUTED);
             s.setMaxLines(2);
             texts.addView(s);
+            texts.addView(Ui.space(this, 4));
         }
+        TextView t = Ui.title(this, title, 46, Ui.INK);
+        t.setMaxLines(1);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setIncludeFontPadding(false);
+        texts.addView(t);
         top.addView(texts, Ui.weight(1));
         if (pausePill && p.timeOn()) {
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
@@ -220,10 +244,10 @@ public class MainActivity extends Activity {
     /** Small coloured mark and name of a part, e.g. the orange clock and "Time". */
     private View partTag(int kind) {
         LinearLayout row = Ui.hbox(this);
-        View icon = PartIcon.view(this, kind, 22);
-        row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
-        TextView t = Ui.text(this, kind == PartIcon.TIME ? "Time" : "Scroll", 14, PartIcon.color(kind), Ui.BOLD);
-        t.setPadding(Ui.dp(this, 8), 0, 0, 0);
+        View icon = PartIcon.view(this, kind, 20);
+        row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+        TextView t = Ui.label(this, kind == PartIcon.TIME ? "Time" : "Scroll", PartIcon.color(kind));
+        t.setPadding(Ui.dp(this, 10), 0, 0, 0);
         row.addView(t);
         return row;
     }
@@ -301,7 +325,8 @@ public class MainActivity extends Activity {
             seg.setBackground(Ui.round(Ui.LINE, Ui.dp(this, 2)));
             View fill = new View(this);
             int part = partOf(flow[i - 1]);
-            fill.setBackground(Ui.round(part < 0 ? Ui.INK : PartIcon.color(part), Ui.dp(this, 2)));
+            fill.setBackground(part < 0 ? Ui.round(Ui.INK, Ui.dp(this, 2))
+                    : Ui.gradient(PartIcon.color(part), part == PartIcon.TIME ? Ui.ACCENT_2 : Ui.SCROLL_2, Ui.dp(this, 2)));
             seg.addView(fill, new FrameLayout.LayoutParams(-1, -1));
             fill.setVisibility(i <= step ? View.VISIBLE : View.INVISIBLE);
             if (i == step && animate && Ui.motion()) {
@@ -309,7 +334,7 @@ public class MainActivity extends Activity {
                 fill.setScaleX(0f);
                 fill.animate().scaleX(1f).setDuration(500).setStartDelay(120).setInterpolator(Ui.EASE).start();
             }
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 4), 1);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 3), 1);
             if (i > 1) lp.leftMargin = Ui.dp(this, 6);
             bar.addView(seg, lp);
         }
@@ -323,7 +348,7 @@ public class MainActivity extends Activity {
         int part = partOf(id);
         if (part >= 0) parts.add(partTag(part));
         if (id == CHOOSE) {
-            parts.add(Ui.title(this, "What do you want to track?", 34, Ui.INK));
+            parts.add(Ui.title(this, "What do you want to *track?*", 42, Ui.INK));
             parts.add(lead("Pick one or both. Each has its own tab, and you can change this any time."));
             final View[] cards = new View[2];
             // A tap changes the steps that follow, so the page is drawn again with the new count.
@@ -348,7 +373,7 @@ public class MainActivity extends Activity {
             settingsUi = new SettingsUi(this, new Runnable() {
                 @Override public void run() { if (summary[0] != null) summary[0].setText(settingsUi.summary()); }
             });
-            parts.add(Ui.title(this, "How often, and when?", 34, Ui.INK));
+            parts.add(Ui.title(this, "How often, and *when?*", 42, Ui.INK));
             parts.add(lead("Each time, your phone buzzes for 2 seconds and asks what you did. 15 minutes works for most people."));
             parts.add(settingsUi.intervalPicker());
             LinearLayout hours = Ui.vbox(this);
@@ -366,14 +391,14 @@ public class MainActivity extends Activity {
             primary = Ui.primaryButton(this, "Next");
         } else if (id == TIME_ACCESS) {
             settingsUi = new SettingsUi(this, null);
-            parts.add(Ui.title(this, "Let it reach you", 34, Ui.INK));
+            parts.add(Ui.title(this, "Let it *reach* you", 42, Ui.INK));
             parts.add(lead("Allow these so the buzz comes on time, even with the screen off. Each one opens your phone's settings."));
             parts.add(settingsUi.permissionsList());
             foot = Ui.text(this, "You can change any of this later in Settings.", 13, Ui.MUTED, Ui.REGULAR);
             primary = Ui.primaryButton(this, last ? "Finish" : "Next");
         } else if (id == SCROLL_APPS) {
             settingsUi = new SettingsUi(this, null);
-            parts.add(Ui.title(this, "Which apps should I count?", 34, Ui.INK));
+            parts.add(Ui.title(this, "Which apps should I *count?*", 42, Ui.INK));
             parts.add(lead("Each new reel, post, story, Short or pin you scroll past adds one."));
             parts.add(ScrollUi.appsGroup(this, settingsUi, null));
             LinearLayout pop = Ui.group(this);
@@ -383,7 +408,7 @@ public class MainActivity extends Activity {
             primary = Ui.colorButton(this, "Next", Ui.SCROLL);
         } else {
             boolean on = ScrollCount.serviceOn(this);
-            parts.add(Ui.title(this, on ? "The counter is on" : "Turn on the counter", 34, Ui.INK));
+            parts.add(Ui.title(this, on ? "The counter is *on*" : "Turn on the *counter*", 42, Ui.INK));
             parts.add(lead(on ? "It's counting from now. Open Instagram, YouTube, Snapchat or Pinterest and it adds up as you scroll."
                     : "Android only lets an app notice scrolling through Accessibility. You switch it on once, in your phone's settings."));
             parts.add(ScrollUi.statusRow(this));
@@ -458,13 +483,13 @@ public class MainActivity extends Activity {
     private View option(int kind, String name, String desc, final Runnable toggle) {
         LinearLayout card = Ui.hbox(this);
         card.setGravity(Gravity.TOP);
-        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
+        card.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 20));
         View icon = PartIcon.view(this, kind, 44);
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
         il.rightMargin = Ui.dp(this, 14);
         card.addView(icon, il);
         LinearLayout texts = Ui.vbox(this);
-        texts.addView(Ui.title(this, name, 20, Ui.INK));
+        texts.addView(Ui.title(this, name, 28, Ui.INK));
         TextView d = Ui.text(this, desc, 14, Ui.SUB, Ui.REGULAR);
         d.setLineSpacing(0, 1.1f);
         d.setPadding(0, Ui.dp(this, 4), 0, 0);
@@ -487,10 +512,12 @@ public class MainActivity extends Activity {
 
     private void styleOption(View card, int kind, boolean on) {
         int color = PartIcon.color(kind);
-        card.setBackground(Ui.ripple(Ui.roundStroke(Ui.SURFACE, Ui.dp(this, 22), Ui.dp(this, on ? 2 : 1), on ? color : Ui.LINE), Ui.dp(this, 22)));
+        int tint = kind == PartIcon.TIME ? 0xFF1F1411 : Ui.SCROLL_SOFT;
+        card.setBackground(Ui.ripple(Ui.roundStroke(on ? tint : Ui.SURFACE, Ui.dp(this, 24), Ui.dp(this, on ? 2 : 1), on ? color : Ui.LINE), Ui.dp(this, 24)));
         TextView check = (TextView) card.getTag();
         check.setText(on ? "✓" : "");
-        check.setBackground(on ? Ui.round(color, Ui.dp(this, 13)) : Ui.roundStroke(0x00000000, Ui.dp(this, 13), Ui.dp(this, 2), Ui.STROKE));
+        check.setBackground(on ? Ui.gradient(color, kind == PartIcon.TIME ? Ui.ACCENT_2 : Ui.SCROLL_2, Ui.dp(this, 13))
+                : Ui.roundStroke(0x00000000, Ui.dp(this, 13), Ui.dp(this, 2), Ui.STROKE));
         card.setSelected(on);
         String name = kind == PartIcon.TIME ? "Time" : "Scroll";
         card.setContentDescription(name + (on ? ", picked" : ", not picked"));
@@ -502,26 +529,41 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    /** First screen: the two parts side by side, each with a small live example. */
+    /** Puts soft glowing orbs of colour behind a page. */
+    private View glow(View page, float[]... orbs) {
+        FrameLayout f = new FrameLayout(this);
+        f.addView(new GlowView(this, orbs), new FrameLayout.LayoutParams(-1, -1));
+        f.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        return f;
+    }
+
+    /** First screen: the name, one line on what it does, and a live example of each part. */
     private View welcome(boolean animate) {
         ScrollView[] h = new ScrollView[1];
         LinearLayout col = column(h);
-        LogoView logo = new LogoView(this, 48);
-        col.addView(logo);
-        gap(col, 24);
-        TextView title = Ui.title(this, "See where your day goes", Ui.screenWidthDp(this) < 360 ? 32 : 38, Ui.INK);
+        LinearLayout brand = Ui.hbox(this);
+        LogoView logo = new LogoView(this, 40);
+        brand.addView(logo);
+        TextView name = Ui.text(this, Ui.APP_NAME, 15, Ui.INK, Ui.BOLD);
+        name.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        brand.addView(name);
+        col.addView(brand);
+        gap(col, 36);
+        boolean small = Ui.screenWidthDp(this) < 360;
+        TextView title = Ui.title(this, "See where your day *goes.*", small ? 50 : 62, Ui.INK);
+        title.setLineSpacing(0, 0.86f);
         col.addView(title);
-        gap(col, 10);
-        TextView body = lead("Two simple tools. Use one or both.");
+        gap(col, 14);
+        TextView body = lead("Two quiet tools. One asks what you did with the last 15 minutes. The other counts what you scrolled.");
         col.addView(body);
-        gap(col, 24);
+        gap(col, 28);
         View time = previewCard();
         col.addView(time, Ui.lp(-1, -2));
-        gap(col, 12);
+        gap(col, 10);
         View scroll = scrollPreview();
         col.addView(scroll, Ui.lp(-1, -2));
         col.addView(Ui.grow(this));
-        gap(col, 24);
+        gap(col, 28);
         TextView start = Ui.primaryButton(this, "Get started");
         start.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -530,10 +572,10 @@ public class MainActivity extends Activity {
             }
         });
         col.addView(start, Ui.lp(-1, -2));
-        TextView small = Ui.text(this, "Takes about a minute. Nothing leaves your phone.", 13, Ui.MUTED, Ui.REGULAR);
-        small.setGravity(Gravity.CENTER);
-        small.setPadding(0, Ui.dp(this, 12), 0, 0);
-        col.addView(small, Ui.lp(-1, -2));
+        TextView smallPrint = Ui.text(this, "Takes about a minute. Nothing leaves your phone.", 13, Ui.MUTED, Ui.REGULAR);
+        smallPrint.setGravity(Gravity.CENTER);
+        smallPrint.setPadding(0, Ui.dp(this, 12), 0, 0);
+        col.addView(smallPrint, Ui.lp(-1, -2));
         if (animate) {
             Ui.pop(logo, 0);
             Ui.enter(title, 120, 18);
@@ -542,60 +584,66 @@ public class MainActivity extends Activity {
             Ui.enter(scroll, 360, 24);
             Ui.enter(start, 460, 12);
         }
-        return h[0];
+        return glow(h[0], GlowView.orb(0.92f, 0.08f, 0.85f, Ui.ACCENT, 0.42f), GlowView.orb(0.05f, 0.62f, 0.8f, Ui.SCROLL, 0.30f));
     }
 
     /** The Scroll example on the welcome screen. */
     private View scrollPreview() {
         LinearLayout card = Ui.vbox(this);
-        card.setBackground(Ui.round(Ui.SURFACE, Ui.dp(this, 24)));
+        card.setBackground(Ui.card(this, 24));
         int pd = Ui.dp(this, 20);
         card.setPadding(pd, Ui.dp(this, 18), pd, pd);
         card.addView(partTag(PartIcon.SCROLL));
         LinearLayout row = Ui.hbox(this);
         row.setGravity(Gravity.BOTTOM);
-        TextView n = Ui.title(this, "64", 44, Ui.INK);
-        n.setIncludeFontPadding(false);
-        n.setLetterSpacing(-0.04f);
+        TextView n = Ui.figure(this, "64", 56, Ui.INK);
         row.addView(n);
         TextView w = Ui.text(this, "scrolled today", 15, Ui.SUB, Ui.REGULAR);
-        w.setPadding(Ui.dp(this, 10), 0, 0, Ui.dp(this, 6));
+        w.setPadding(Ui.dp(this, 10), 0, 0, Ui.dp(this, 8));
         row.addView(w, Ui.weight(1));
-        card.addView(row, Ui.lpm(this, -1, -2, 0, 12, 0, 12));
-        LinearLayout apps = Ui.hbox(this);
+        card.addView(row, Ui.lpm(this, -1, -2, 0, 10, 0, 14));
         int[] counts = {41, 12, 6, 5};
+        int[] colors = new int[ScrollCount.APPS.length];
+        for (int i = 0; i < colors.length; i++) colors[i] = ScrollCount.APPS[i].color;
+        StackBar bar = new StackBar(this);
+        bar.setData(counts, colors);
+        card.addView(bar, Ui.lp(-1, -2));
+        LinearLayout apps = Ui.hbox(this);
         for (int i = 0; i < ScrollCount.APPS.length; i++) {
             LinearLayout one = Ui.hbox(this);
-            one.addView(ScrollUi.badge(this, ScrollCount.APPS[i], 22), new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
-            TextView c = Ui.text(this, String.valueOf(counts[i]), 14, Ui.INK, Ui.MEDIUM);
+            View dot = new View(this);
+            dot.setBackground(Ui.round(ScrollCount.APPS[i].color, Ui.dp(this, 4)));
+            one.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8)));
+            TextView c = Ui.text(this, String.valueOf(counts[i]), 12, Ui.SUB, Ui.MEDIUM);
             c.setPadding(Ui.dp(this, 6), 0, 0, 0);
             one.addView(c);
             apps.addView(one, Ui.weight(1));
         }
-        card.addView(apps, Ui.lp(-1, -2));
+        card.addView(apps, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
         card.setContentDescription("Example: 64 scrolled today. Instagram 41, YouTube 12, Snapchat 6, Pinterest 5");
         return card;
     }
 
     private View previewCard() {
         LinearLayout card = Ui.vbox(this);
-        card.setBackground(Ui.round(Ui.DARK, Ui.dp(this, 24)));
+        card.setBackground(Ui.card(this, 24));
         int pd = Ui.dp(this, 20);
-        card.setPadding(pd, pd, pd, pd);
+        card.setPadding(pd, Ui.dp(this, 18), pd, pd);
         LinearLayout head = Ui.hbox(this);
         head.addView(partTag(PartIcon.TIME), Ui.weight(1));
-        head.addView(Ui.text(this, "4:15 to 4:30 PM", 13, Ui.DARK_SUB, Ui.MEDIUM));
+        head.addView(Ui.text(this, "4:15 to 4:30 PM", 12, Ui.MUTED, Ui.MEDIUM));
         card.addView(head, Ui.lp(-1, -2));
-        TextView q = Ui.title(this, "What did you do in the last 15 minutes?", 19, 0xFFFFFFFF);
-        q.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+        TextView q = Ui.title(this, "What did you do in the last *15 minutes?*", 26, Ui.INK);
+        q.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 14));
         card.addView(q);
-        final TextView answer = Ui.text(this, "", 15, 0xFFFFFFFF, Ui.REGULAR);
-        answer.setBackground(Ui.roundStroke(Ui.DARK_FIELD, Ui.dp(this, 12), Ui.dp(this, 1), Ui.DARK_LINE));
+        final TextView answer = Ui.text(this, "", 15, Ui.INK, Ui.REGULAR);
+        answer.setBackground(Ui.roundStroke(Ui.SURFACE_2, Ui.dp(this, 14), Ui.dp(this, 1), Ui.LINE));
         answer.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
         answer.setMinLines(2);
         card.addView(answer, Ui.lp(-1, -2));
         final TextView stars = Ui.text(this, "★★☆☆☆", 18, Ui.ACCENT, Ui.MEDIUM);
-        stars.setPadding(0, Ui.dp(this, 10), 0, 0);
+        stars.setLetterSpacing(0.15f);
+        stars.setPadding(0, Ui.dp(this, 12), 0, 0);
         card.addView(stars);
         final String full = "Answered two emails, then 10 minutes of reels";
         if (!Ui.motion()) {
@@ -626,7 +674,7 @@ public class MainActivity extends Activity {
         ll.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(logo, ll);
         gap(col, 24);
-        TextView title = Ui.title(this, "You're set", 38, Ui.INK);
+        TextView title = Ui.title(this, "You're *set.*", 56, Ui.INK);
         title.setGravity(Gravity.CENTER);
         col.addView(title, Ui.lp(-1, -2));
         gap(col, 24);
@@ -676,7 +724,8 @@ public class MainActivity extends Activity {
             Ui.enter(go, 440, 10);
             if (test != null) Ui.enter(test, 500, 10);
         }
-        return h[0];
+        return glow(h[0], GlowView.orb(0.5f, 0.22f, 0.75f, time ? Ui.ACCENT : Ui.SCROLL, 0.38f),
+                GlowView.orb(0.85f, 0.45f, 0.5f, scroll ? Ui.SCROLL : Ui.ACCENT_2, 0.22f));
     }
 
     private View readyRow(int kind, String text) {
@@ -687,7 +736,7 @@ public class MainActivity extends Activity {
         il.rightMargin = Ui.dp(this, 14);
         row.addView(PartIcon.view(this, kind, 36), il);
         LinearLayout texts = Ui.vbox(this);
-        texts.addView(Ui.text(this, kind == PartIcon.TIME ? "Time" : "Scroll", 16, Ui.INK, Ui.BOLD));
+        texts.addView(Ui.heading(this, kind == PartIcon.TIME ? "Time" : "Scroll", 16, Ui.INK));
         TextView t = Ui.text(this, text, 15, Ui.SUB, Ui.REGULAR);
         t.setPadding(0, Ui.dp(this, 2), 0, 0);
         texts.addView(t);
@@ -704,15 +753,15 @@ public class MainActivity extends Activity {
         col.addView(header("Time", today(), true), Ui.lp(-1, -2));
         gap(col, 20);
         if (!p.timeOn()) {
-            View card = offCard(PartIcon.TIME, "Not set up", "Check in every 15 minutes",
+            View card = offCard(PartIcon.TIME, "Not set up", "Check in every *15 minutes*",
                     "Your phone buzzes for 2 seconds and asks what you just did. One honest line each time shows where the day went.",
                     "Set up Time", new Runnable() { @Override public void run() { startFlow(PartIcon.TIME); } });
             col.addView(card, Ui.lp(-1, -2));
             if (animate) Ui.enter(card, 60, 12);
-            return h[0];
+            return glow(h[0], GlowView.orb(0.85f, 0.2f, 0.8f, Ui.ACCENT, 0.28f));
         }
         LinearLayout seg = Ui.hbox(this);
-        seg.setBackground(Ui.round(Ui.TRACK, Ui.dp(this, 999)));
+        seg.setBackground(Ui.roundStroke(Ui.SURFACE, Ui.dp(this, 999), Math.max(1, Ui.dp(this, 1)), Ui.LINE));
         seg.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         seg.addView(segButton("Today", !timeHistory, new Runnable() { @Override public void run() { timeHistory = false; render(); } }), new LinearLayout.LayoutParams(0, -2, 1));
         seg.addView(segButton("History", timeHistory, new Runnable() { @Override public void run() { timeHistory = true; render(); } }), new LinearLayout.LayoutParams(0, -2, 1));
@@ -721,20 +770,20 @@ public class MainActivity extends Activity {
         if (timeHistory) history(col);
         else todayBody(col, anim);
         if (animate) for (int i = 0; i < anim.size(); i++) Ui.enter(anim.get(i), 40L * i, 12);
-        return h[0];
+        return timeHistory ? h[0] : glow(h[0], GlowView.orb(0.5f, 0.3f, 0.75f, Ui.ACCENT, p.paused() ? 0.10f : 0.26f));
     }
 
     /** A part that isn't set up yet: its mark, what it does, and one button. */
     private View offCard(int kind, String tag, String title, String body, String button, final Runnable action) {
         LinearLayout card = Ui.vbox(this);
-        card.setBackground(Ui.round(Ui.SURFACE, Ui.dp(this, 24)));
-        int pd = Ui.dp(this, 22);
+        card.setBackground(Ui.card(this, 28));
+        int pd = Ui.dp(this, 24);
         card.setPadding(pd, pd, pd, pd);
-        card.addView(PartIcon.view(this, kind, 48));
-        card.addView(Ui.space(this, 18));
+        card.addView(PartIcon.view(this, kind, 52));
+        card.addView(Ui.space(this, 22));
         card.addView(Ui.label(this, tag, PartIcon.color(kind)));
-        card.addView(Ui.space(this, 6));
-        card.addView(Ui.title(this, title, 28, Ui.INK));
+        card.addView(Ui.space(this, 8));
+        card.addView(Ui.title(this, title, 36, Ui.INK));
         TextView sub = Ui.text(this, body, 15, Ui.SUB, Ui.REGULAR);
         sub.setLineSpacing(0, 1.1f);
         sub.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 22));
@@ -769,28 +818,41 @@ public class MainActivity extends Activity {
             col.addView(card, Ui.lp(-1, -2));
             anim.add(card);
         } else {
-            LinearLayout hero = Ui.vbox(this);
-            hero.addView(label("Next check-in in"));
-            hero.addView(Ui.space(this, 4));
-            TextView big = Ui.title(this, "", 96, Ui.INK);
-            big.setLetterSpacing(-0.05f);
-            big.setIncludeFontPadding(false);
-            big.setMaxLines(1);
-            big.setTag(96f);
-            TextView sub = Ui.text(this, "", 16, Ui.SUB, Ui.REGULAR);
+            // The ring fills as the current block passes; the countdown sits in the middle.
+            boolean small = Ui.screenWidthDp(this) < 360;
+            ring = new RingView(this, small ? 260 : 300, Ui.ACCENT, Ui.ACCENT_2);
+            LinearLayout mid = Ui.vbox(this);
+            mid.setGravity(Gravity.CENTER);
+            mid.addView(Ui.label(this, "Next check-in", Ui.MUTED));
+            TextView big = Ui.figure(this, "", small ? 60 : 72, Ui.INK);
+            big.setGravity(Gravity.CENTER);
+            big.setTag(small ? 60f : 72f);
+            TextView sub = Ui.text(this, "", 14, Ui.SUB, Ui.REGULAR);
+            sub.setGravity(Gravity.CENTER);
+            String rhythm;
             if (next > 0) {
-                setBig(big, Fmt.duration(next - now));
+                big.setText(Fmt.duration(next - now));
                 countdown = big;
-                String when = Fmt.sameDayMs(next, now) ? "At " + Fmt.time(this, next)
-                        : (Fmt.sameDayMs(next, Fmt.addDays(sod, 1)) ? "Tomorrow" : Fmt.day(next)) + " at " + Fmt.time(this, next);
-                sub.setText(when + ", then every " + SettingsUi.intervalText(p.interval()));
+                updateRing(next, now);
+                sub.setText(Fmt.sameDayMs(next, now) ? "at " + Fmt.time(this, next)
+                        : (Fmt.sameDayMs(next, Fmt.addDays(sod, 1)) ? "tomorrow at " : Fmt.day(next) + " at ") + Fmt.time(this, next));
+                rhythm = "Every " + SettingsUi.intervalText(p.interval()) + ", " + Fmt.time(this, Fmt.atMinute(now, p.startMin())) + " to " + Fmt.time(this, Fmt.atMinute(now, p.endMin()));
             } else {
-                setBig(big, "--:--");
-                sub.setText("No active days picked. Choose some in Settings.");
+                big.setText("--:--");
+                sub.setText("no active days");
+                rhythm = "No active days picked. Choose some in Settings.";
             }
-            hero.addView(big, Ui.lp(-1, -2));
-            hero.addView(Ui.space(this, 6));
-            hero.addView(sub);
+            mid.addView(big, Ui.lpm(this, -2, -2, 0, 8, 0, 6));
+            mid.addView(sub);
+            FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+            ring.addView(mid, ml);
+            ring.setContentDescription("Next check-in " + sub.getText());
+            LinearLayout hero = Ui.vbox(this);
+            hero.setGravity(Gravity.CENTER_HORIZONTAL);
+            hero.addView(ring);
+            TextView rh = Ui.text(this, rhythm, 13, Ui.MUTED, Ui.MEDIUM);
+            rh.setGravity(Gravity.CENTER);
+            hero.addView(rh, Ui.lpm(this, -1, -2, 0, 4, 0, 0));
             col.addView(hero, Ui.lp(-1, -2));
             anim.add(hero);
         }
@@ -862,9 +924,9 @@ public class MainActivity extends Activity {
 
     private View tile(String value, String what, int color) {
         LinearLayout t = Ui.vbox(this);
-        t.setBackground(Ui.round(Ui.SURFACE, Ui.dp(this, 16)));
-        t.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12));
-        TextView v = Ui.title(this, value, 26, color);
+        t.setBackground(Ui.card(this, 20));
+        t.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14));
+        TextView v = Ui.figure(this, value, 36, color);
         v.setMaxLines(1);
         t.addView(v);
         TextView w = Ui.text(this, what, 13, Ui.SUB, Ui.REGULAR);
@@ -878,8 +940,8 @@ public class MainActivity extends Activity {
     /** Shown in place of the countdown while reminders are paused. */
     private View pausedCard() {
         LinearLayout card = Ui.vbox(this);
-        card.setBackground(Ui.round(Ui.SURFACE, Ui.dp(this, 24)));
-        int pd = Ui.dp(this, 20);
+        card.setBackground(Ui.card(this, 28));
+        int pd = Ui.dp(this, 22);
         card.setPadding(pd, pd, pd, pd);
         LinearLayout tag = Ui.hbox(this);
         View iv = new View(this);
@@ -890,7 +952,7 @@ public class MainActivity extends Activity {
         tag.addView(tl);
         card.addView(tag);
         card.addView(Ui.space(this, 10));
-        card.addView(Ui.title(this, PauseUi.headline(this, p), 30, Ui.INK));
+        card.addView(Ui.title(this, PauseUi.headline(this, p), 40, Ui.INK));
         card.addView(Ui.space(this, 6));
         card.addView(Ui.text(this, PauseUi.detail(this, p), 15, Ui.SUB, Ui.REGULAR));
         card.addView(Ui.space(this, 18));
@@ -904,26 +966,26 @@ public class MainActivity extends Activity {
 
     private View pendingCard(final Db.Entry e) {
         LinearLayout card = Ui.hbox(this);
-        card.setBackground(Ui.ripple(Ui.round(Ui.INK, Ui.dp(this, 20)), Ui.dp(this, 20), 0x33FFFFFF));
+        card.setBackground(Ui.ripple(Ui.gradient(Ui.ACCENT, Ui.ACCENT_2, Ui.dp(this, 22)), Ui.dp(this, 22), 0x33FFFFFF));
         card.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
         card.setMinimumHeight(Ui.dp(this, 72));
         View dot = new View(this);
-        dot.setBackground(Ui.round(Ui.ACCENT, Ui.dp(this, 5)));
+        dot.setBackground(Ui.round(0xFFFFFFFF, Ui.dp(this, 5)));
         card.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 10), Ui.dp(this, 10)));
         Ui.breathe(dot);
         LinearLayout texts = Ui.vbox(this);
         texts.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 8), 0);
         texts.addView(Ui.text(this, "Waiting for you", 16, 0xFFFFFFFF, Ui.MEDIUM));
-        TextView r = Ui.text(this, Fmt.range(this, e.blockStart, e.slot), 14, Ui.DARK_SUB, Ui.REGULAR);
+        TextView r = Ui.text(this, Fmt.range(this, e.blockStart, e.slot), 14, 0xE6FFFFFF, Ui.REGULAR);
         r.setMaxLines(1);
         r.setEllipsize(TextUtils.TruncateAt.END);
         texts.addView(r);
         card.addView(texts, Ui.weight(1));
-        TextView go = Ui.text(this, "Write it", 15, Ui.INK, Ui.MEDIUM);
+        TextView go = Ui.text(this, "Write it", 15, Ui.ON_INK, Ui.BOLD);
         go.setGravity(Gravity.CENTER);
         go.setMinHeight(Ui.dp(this, 40));
-        go.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
-        go.setBackground(Ui.round(Ui.ACCENT, Ui.dp(this, 999)));
+        go.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 18), 0);
+        go.setBackground(Ui.round(Ui.INK, Ui.dp(this, 999)));
         card.addView(go);
         card.setClickable(true);
         card.setContentDescription("Waiting for you, " + Fmt.range(this, e.blockStart, e.slot) + ". Write it");
@@ -962,14 +1024,14 @@ public class MainActivity extends Activity {
         row.setMinimumHeight(Ui.dp(this, 52));
         row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
         boolean narrow = Ui.screenWidthDp(this) < 360;
-        TextView time = Ui.text(this, Fmt.time(this, e.blockStart), 14, Ui.INK, Ui.MEDIUM);
+        TextView time = Ui.text(this, Fmt.time(this, e.blockStart), 13, Ui.MUTED, Ui.MEDIUM);
         time.setMaxLines(1);
         row.addView(time, new LinearLayout.LayoutParams(Ui.dp(this, narrow ? 64 : 76), -2));
         LinearLayout dots = Ui.hbox(this);
         for (int k = 0; k < 5; k++) {
             View dt = new View(this);
             boolean on = e.status == Db.DONE && k < e.rating;
-            dt.setBackground(Ui.round(on ? Ui.ACCENT : Ui.LINE, Ui.dp(this, 3)));
+            dt.setBackground(Ui.round(on ? Ui.ACCENT : Ui.MID, Ui.dp(this, 3)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 6), Ui.dp(this, 6));
             if (k > 0) lp.leftMargin = Ui.dp(this, 3);
             dots.addView(dt, lp);
@@ -1000,7 +1062,7 @@ public class MainActivity extends Activity {
         });
         row.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
-                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle("Delete this check-in?")
                         .setMessage(Fmt.range(MainActivity.this, e.blockStart, e.slot))
                         .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
@@ -1039,15 +1101,13 @@ public class MainActivity extends Activity {
         LinearLayout nums = Ui.hbox(this);
         nums.setGravity(Gravity.BOTTOM);
         LinearLayout left = Ui.vbox(this);
-        TextView avg = Ui.title(this, all.rated == 0 ? "–" : String.format(Locale.US, "%.1f", all.avg()), Ui.screenWidthDp(this) < 360 ? 56 : 72, Ui.INK);
-        avg.setLetterSpacing(-0.05f);
-        avg.setIncludeFontPadding(false);
+        TextView avg = Ui.figure(this, all.rated == 0 ? "–" : String.format(Locale.US, "%.1f", all.avg()), Ui.screenWidthDp(this) < 360 ? 72 : 88, Ui.INK);
         left.addView(avg);
         left.addView(Ui.text(this, monthView ? "average, last 30 days" : "average this week", 15, Ui.SUB, Ui.REGULAR));
         nums.addView(left, Ui.weight(1));
         LinearLayout right = Ui.vbox(this);
         right.setGravity(Gravity.END);
-        TextView answered = Ui.title(this, all.done + " / " + all.due(), 22, Ui.INK);
+        TextView answered = Ui.figure(this, all.done + " / " + all.due(), 32, Ui.INK);
         answered.setGravity(Gravity.END);
         right.addView(answered);
         TextView al = Ui.text(this, "written", 15, Ui.SUB, Ui.REGULAR);
@@ -1099,11 +1159,11 @@ public class MainActivity extends Activity {
     }
 
     private TextView segButton(String label, boolean sel, final Runnable pick) {
-        TextView t = Ui.text(this, label, 14, sel ? Ui.INK : Ui.SUB, sel ? Ui.BOLD : Ui.MEDIUM);
+        TextView t = Ui.text(this, label, 14, sel ? Ui.ON_INK : Ui.SUB, sel ? Ui.BOLD : Ui.MEDIUM);
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(Ui.dp(this, 36));
+        t.setMinHeight(Ui.dp(this, 38));
         t.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
-        t.setBackground(sel ? Ui.round(Ui.SURFACE, Ui.dp(this, 999)) : null);
+        t.setBackground(sel ? Ui.round(Ui.INK, Ui.dp(this, 999)) : null);
         t.setClickable(true);
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { if (!v.isSelected()) pick.run(); }
@@ -1117,12 +1177,12 @@ public class MainActivity extends Activity {
         LinearLayout row = Ui.hbox(this);
         row.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
         LinearLayout t = Ui.vbox(this);
-        t.addView(Ui.text(this, Fmt.day(day), 16, Ui.INK, Ui.BOLD));
+        t.addView(Ui.heading(this, Fmt.day(day), 16, Ui.INK));
         String count = dd.done + " of " + dd.due() + " written";
         if (dd.missed > 0) count += ", " + dd.missed + " missed";
         t.addView(Ui.text(this, count, 14, Ui.SUB, Ui.REGULAR));
         row.addView(t, Ui.weight(1));
-        row.addView(Ui.title(this, dd.rated == 0 ? "–" : String.format(Locale.US, "%.1f", dd.avg()), 20, Ui.INK));
+        row.addView(Ui.figure(this, dd.rated == 0 ? "–" : String.format(Locale.US, "%.1f", dd.avg()), 26, Ui.INK));
         final boolean open = openDay == day;
         TextView chev = Ui.text(this, open ? "⌄" : "›", 22, Ui.MUTED, Ui.REGULAR);
         chev.setPadding(Ui.dp(this, 12), 0, 0, Ui.dp(this, open ? 8 : 2));
@@ -1176,7 +1236,7 @@ public class MainActivity extends Activity {
             @Override public void run() { go(TAB_SETTINGS); }
         });
         if (animate) for (int i = 0; i < anim.size(); i++) Ui.enter(anim.get(i), 50L * i, 12);
-        return h[0];
+        return glow(h[0], GlowView.orb(0.15f, 0.16f, 0.8f, Ui.SCROLL, ScrollCount.serviceOn(this) ? 0.30f : 0.18f));
     }
 
     // ---------------- Settings ----------------
@@ -1245,7 +1305,7 @@ public class MainActivity extends Activity {
         clear.setMinHeight(Ui.dp(this, 56));
         clear.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle("Delete all check-ins?")
                         .setMessage("Every check-in and note is removed from this phone. This can't be undone.")
                         .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
@@ -1266,45 +1326,35 @@ public class MainActivity extends Activity {
 
     // ---------------- Bottom navigation ----------------
 
+    /** A floating capsule: the open tab is filled with its part's colour. */
     private LinearLayout buildNav() {
         LinearLayout bar = Ui.vbox(this);
-        bar.addView(Ui.divider(this, Ui.LINE));
+        bar.setBackgroundColor(Ui.BG);
+        int side = Ui.dp(this, side() - 4);
+        bar.setPadding(side, Ui.dp(this, 6), side, Ui.dp(this, 14));
         LinearLayout row = Ui.hbox(this);
-        int side = Ui.dp(this, 12);
-        row.setPadding(side, Ui.dp(this, 6), side, Ui.dp(this, 10));
+        int pd = Ui.dp(this, 6);
+        row.setPadding(pd, pd, pd, pd);
+        row.setBackground(Ui.roundStroke(Ui.SURFACE, Ui.dp(this, 999), Math.max(1, Ui.dp(this, 1)), Ui.LINE));
         String[] labels = {"Time", "Scroll", "Settings"};
-        int[] colors = {Ui.ACCENT, Ui.SCROLL, Ui.INK};
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             LinearLayout item = Ui.vbox(this);
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(Ui.dp(this, 56));
-            item.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
+            item.setMinimumHeight(Ui.dp(this, 48));
             TextView t = Ui.text(this, labels[i], 14, Ui.MUTED, Ui.MEDIUM);
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(1);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-            tl.gravity = Gravity.CENTER_HORIZONTAL;
-            item.addView(t, tl);
-            View dot = new View(this);
-            dot.setBackground(Ui.round(colors[i], Ui.dp(this, 3)));
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(this, 6), Ui.dp(this, 6));
-            dlp.topMargin = Ui.dp(this, 6);
-            dlp.gravity = Gravity.CENTER_HORIZONTAL;
-            dot.setVisibility(View.INVISIBLE);
-            item.addView(dot, dlp);
+            item.addView(t, new LinearLayout.LayoutParams(-2, -2));
             item.setClickable(true);
             item.setContentDescription(labels[i]);
-            item.setBackground(Ui.ripple(Ui.round(0x00000000, Ui.dp(this, 16)), Ui.dp(this, 16)));
             item.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { if (page != idx) go(idx); }
             });
             row.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
             navLabels.add(t);
-            navDots.add(dot);
         }
         bar.addView(row, Ui.lp(-1, -2));
-        bar.setBackgroundColor(Ui.BG);
         return bar;
     }
 }

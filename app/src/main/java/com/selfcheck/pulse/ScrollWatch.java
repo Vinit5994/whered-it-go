@@ -147,16 +147,17 @@ public class ScrollWatch extends AccessibilityService {
 
     /** The small card shown at the top of an app when it opens: today's total and the biggest parts of it. */
     static View card(Context c, long now) {
+        Ui.init(c);
         LinearLayout outer = Ui.vbox(c);
         int m = Ui.dp(c, 16);
         outer.setPadding(m, 0, m, 0);
         LinearLayout card = Ui.hbox(c);
         // A thin light edge so it stands out on a black video screen.
-        card.setBackground(Ui.roundStroke(Ui.INK, Ui.dp(c, 22), Ui.dp(c, 1), Ui.DARK_LINE));
+        card.setBackground(Ui.roundStroke(Ui.SURFACE, Ui.dp(c, 22), Ui.dp(c, 1), Ui.STROKE));
         card.setPadding(Ui.dp(c, 18), Ui.dp(c, 14), Ui.dp(c, 18), Ui.dp(c, 14));
         card.setElevation(Ui.dp(c, 8));
         View dot = new View(c);
-        dot.setBackground(Ui.round(Ui.SCROLL, Ui.dp(c, 5)));
+        dot.setBackground(Ui.gradient(Ui.SCROLL, Ui.SCROLL_2, Ui.dp(c, 5)));
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 10), Ui.dp(c, 10));
         dl.rightMargin = Ui.dp(c, 14);
         card.addView(dot, dl);
@@ -164,7 +165,7 @@ public class ScrollWatch extends AccessibilityService {
         texts.addView(Ui.text(c, Ui.APP_NAME, 12, Ui.DARK_SUB, Ui.MEDIUM));
         int total = ScrollCount.total(c, now);
         String big = total == 0 ? "Nothing scrolled yet today" : total + " scrolled today";
-        texts.addView(Ui.title(c, big, 22, 0xFFFFFFFF));
+        texts.addView(Ui.title(c, big, 24, Ui.INK));
         String parts = topParts(c, now, 3);
         if (parts.length() > 0) texts.addView(Ui.text(c, parts, 14, Ui.DARK_SOFT, Ui.REGULAR));
         card.addView(texts, Ui.weight(1));

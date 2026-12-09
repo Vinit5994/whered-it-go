@@ -1,25 +1,27 @@
 <resources>
-    <color name="bg">#FFF4F3EF</color>
-    <color name="ink">#FF111111</color>
-    <color name="accent">#FFFF5B2E</color>
+    <color name="bg">#FF0B0B0D</color>
+    <color name="ink">#FFF5F2EC</color>
+    <color name="dark">#FF070708</color>
+    <color name="accent">#FFFF6B3D</color>
 
-    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <!-- One night look for the whole app: near-black page, warm white type. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">@color/ink</item>
+        <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorPrimary">@color/bg</item>
         <item name="android:colorPrimaryDark">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
-    <!-- The check-in screen and pop-up are dark. -->
+    <!-- The check-in screen and pop-up, one step darker. -->
     <style name="AppTheme.CheckIn" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:windowBackground">@color/dark</item>
         <item name="android:colorAccent">@color/accent</item>
-        <item name="android:statusBarColor">@color/ink</item>
-        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:statusBarColor">@color/dark</item>
+        <item name="android:navigationBarColor">@color/dark</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
     </style>

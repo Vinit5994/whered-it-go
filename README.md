@@ -49,6 +49,15 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 - Light motion that turns off with the phone's "Remove animations" setting.
 - No internet permission, no account. Everything stays on the phone.
 
+## Look
+
+A dark "night" design, after award-winning apps (Apple Design Awards, Mobbin's picks, Opal):
+
+- Near-black ground, warm white text, and one colour per part: ember for Time, violet for Scroll.
+- Headlines and numbers in Instrument Serif, with one word in italics; body text in Inter. Both fonts are open source (licences in `app/src/main/assets/fonts`).
+- Time's home is a glowing ring that counts down to the next check-in. Scroll's home is today's total as one big number, with a bar that splits it by app.
+- A floating tab bar at the bottom.
+
 ## Install (sideload)
 1. Copy `WheredItGo.apk` to the phone and open it.
 2. Allow "Install unknown apps" for the app you opened it from (Files, Chrome, etc.) when Android asks.
