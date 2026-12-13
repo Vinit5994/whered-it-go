@@ -440,7 +440,7 @@ public final class SettingsUi {
                 }
             }
         }));
-        list.add(new Perm("Exact alarms", "Buzzes right on time.", new Check() {
+        list.add(new Perm("Alarms and reminders", "Buzzes right on time. Without it, it can be a few minutes late.", new Check() {
             @Override public boolean ok() { return Alarms.canExact(a); }
             @Override public void fix() {
                 if (Build.VERSION.SDK_INT >= 31) open(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg()));
@@ -456,16 +456,10 @@ public final class SettingsUi {
                 return pm.isIgnoringBatteryOptimizations(a.getPackageName());
             }
             @Override public void fix() {
-                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg());
-                if (!open(i)) open(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                // Opens the phone's battery list; find Where'd It Go? there and pick "Don't optimise".
+                open(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             }
         }));
-        if (Build.VERSION.SDK_INT >= 34) {
-            list.add(new Perm("Full-screen alerts", "Opens it over the lock screen.", new Check() {
-                @Override public boolean ok() { return Notifier.canFullScreen(a); }
-                @Override public void fix() { open(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg())); }
-            }));
-        }
         return list;
     }
 

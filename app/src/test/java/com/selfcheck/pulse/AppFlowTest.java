@@ -111,9 +111,25 @@ public class AppFlowTest {
         assertTrue(has(root, "scrolled today"));
         text(root, "Get started").performClick();
         idle();
+        // Story: two guesses, one tap each, then what they add up to over a year
+        assertTrue(has(root, "1 of 3"));
+        assertTrue(has(root, "How long are you on your phone each day?"));
+        text(root, "2 to 4 hours").performClick();
+        idle();
+        assertTrue(has(root, "How many reels do you scroll a day?"));
+        text(root, "About 150").performClick();
+        idle();
+        assertEquals(150, ScrollCount.guessReels(app));
+        assertEquals(3f, ScrollCount.guessHours(app), 0.01f);
+        assertTrue(has(root, "Here's what that adds up to"));
+        assertTrue("3 h a day is 46 days a year", has(root, "46 days"));
+        assertTrue(has(root, "54,750 reels"));
+        assertTrue(has(root, "about 304 hours"));
+        text(root, "Show me").performClick();
+        idle();
         // Step 1: pick the parts (both are picked at first; a tap toggles)
         assertTrue(has(root, "What do you want to track?"));
-        assertTrue(has(root, "Step 1 of 5"));
+        assertTrue(has(root, "Step 1 of 6"));
         View scrollCard = described(root, "Scroll, picked");
         scrollCard.performClick();
         assertNotNull(described(root, "Scroll, not picked"));
@@ -123,7 +139,7 @@ public class AppFlowTest {
         idle();
         // Step 2: Time, how often and when
         assertTrue(has(root, "How often, and when?"));
-        assertTrue(has(root, "Step 2 of 5"));
+        assertTrue(has(root, "Step 2 of 6"));
         // The step is laid out on screen: title near the top, Next button reachable (a real phone once showed it blank)
         int[] title = place(root, text(root, "How often, and when?"));
         assertTrue("title near the top, was at " + title[0], title[0] < title[2] / 3);
@@ -162,7 +178,17 @@ public class AppFlowTest {
         assertTrue("Next on screen: " + next[0] + "-" + next[1] + " of " + next[2], next[1] <= next[2]);
         text(root, "Next").performClick();
         idle();
-        // Step 5: switch the counter on, or leave it for later
+        // Step 5: what the counter reads and never reads, agreed to before Accessibility
+        assertTrue(has(root, "Step 5 of 6"));
+        assertTrue(has(root, "Before you turn it on"));
+        assertTrue(has(root, "What it never reads"));
+        assertTrue(has(root, "Not now"));
+        assertFalse(ScrollCount.consented(app));
+        text(root, "Agree and continue").performClick();
+        idle();
+        assertTrue(ScrollCount.consented(app));
+        // Step 6: switch the counter on, or leave it for later
+        assertTrue(has(root, "Step 6 of 6"));
         assertTrue(has(root, "Turn on the counter"));
         assertTrue(has(root, "The counter is off"));
         assertTrue(has(root, "Open settings"));
@@ -298,7 +324,8 @@ public class AppFlowTest {
         assertEquals(15 * 60000L, e.slot - e.blockStart);
         NotificationManager nm = app.getSystemService(NotificationManager.class);
         assertEquals(1, shadowOf(nm).getAllNotifications().size());
-        assertNotNull(shadowOf(nm).getAllNotifications().get(0).fullScreenIntent);
+        // No full-screen alert: Play limits that permission to calls and alarm clocks
+        assertEquals(null, shadowOf(nm).getAllNotifications().get(0).fullScreenIntent);
         AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
         ShadowAlarmManager.ScheduledAlarm next = shadowOf(am).peekNextScheduledAlarm();
         assertNotNull(next);
@@ -454,16 +481,28 @@ public class AppFlowTest {
         View root = c.get().getWindow().getDecorView();
         text(root, "Get started").performClick();
         idle();
+        // The story can be skipped; with no guesses it says nothing made up
+        text(root, "Skip").performClick();
+        idle();
+        text(root, "Skip").performClick();
+        idle();
+        assertTrue(has(root, "Let's find out where it goes"));
+        assertFalse(has(root, "Here's what that adds up to"));
+        text(root, "Show me").performClick();
+        idle();
         described(root, "Time, picked").performClick();
-        assertTrue(has(root, "Step 1 of 3"));
+        assertTrue(has(root, "Step 1 of 4"));
         text(root, "Continue").performClick();
         idle();
-        assertTrue(has(root, "Step 2 of 3"));
+        assertTrue(has(root, "Step 2 of 4"));
         assertTrue(has(root, "Which apps should I count?"));
         text(root, "Next").performClick();
         idle();
-        text(root, "Do it later").performClick();
+        // Not now on the disclosure skips the Accessibility step too, and finishes setup
+        assertTrue(has(root, "Before you turn it on"));
+        text(root, "Not now").performClick();
         idle();
+        assertFalse(ScrollCount.consented(app));
         Prefs p = new Prefs(app);
         assertTrue(p.setupDone());
         assertFalse("Time was not picked", p.timeOn());
@@ -491,5 +530,37 @@ public class AppFlowTest {
         text(root, "Start").performClick();
         idle();
         assertTrue(has(root, "Next check-in"));
+    }
+
+    @Test public void accessibilitySettingsOnlyAfterAgreeing() {
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = c.get();
+        assertFalse(ScrollCount.consented(app));
+        ScrollUi.openAccessibility(a);
+        idle();
+        // The disclosure comes first; nothing has been opened yet
+        assertEquals(null, shadowOf(a).getNextStartedActivity());
+        android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(d);
+        View sheet = d.getWindow().getDecorView();
+        assertTrue(has(sheet, "Before you turn it on"));
+        assertTrue(has(sheet, "Where it goes"));
+        text(sheet, "Not now").performClick();
+        idle();
+        assertFalse(ScrollCount.consented(app));
+        assertEquals(null, shadowOf(a).getNextStartedActivity());
+        // Agreeing stores the choice and opens Accessibility settings
+        ScrollUi.openAccessibility(a);
+        idle();
+        View again = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+        text(again, "Agree and continue").performClick();
+        idle();
+        assertTrue(ScrollCount.consented(app));
+        Intent opened = shadowOf(a).getNextStartedActivity();
+        assertNotNull(opened);
+        assertEquals(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS, opened.getAction());
+        // Once agreed, it goes straight to settings
+        ScrollUi.openAccessibility(a);
+        assertEquals(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(a).getNextStartedActivity().getAction());
     }
 }

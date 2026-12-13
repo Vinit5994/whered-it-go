@@ -191,6 +191,17 @@ public final class ScrollCount {
     public static boolean tracking(Context c) { return sp(c).getBoolean("scroll_on", true); }
     public static void setTracking(Context c, boolean v) { sp(c).edit().putBoolean("scroll_on", v).apply(); }
 
+    /** The person agreed to the screen that says what the counter reads, before Accessibility settings. */
+    public static boolean consented(Context c) { return sp(c).getBoolean("a11y_consent", false); }
+    public static void setConsented(Context c, boolean v) { sp(c).edit().putBoolean("a11y_consent", v).apply(); }
+
+    /** Their own guess at setup: reels a day and phone hours a day (0 when not answered). */
+    public static int guessReels(Context c) { return sp(c).getInt("guess_reels", 0); }
+    public static float guessHours(Context c) { return sp(c).getFloat("guess_hours", 0f); }
+    public static void setGuess(Context c, int reels, float hours) {
+        sp(c).edit().putInt("guess_reels", reels).putFloat("guess_hours", hours).apply();
+    }
+
     public static boolean appOn(Context c, String pkg) { return sp(c).getBoolean("app_" + pkg, true); }
     public static void setAppOn(Context c, String pkg, boolean v) { sp(c).edit().putBoolean("app_" + pkg, v).apply(); }
 

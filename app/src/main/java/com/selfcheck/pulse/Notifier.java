@@ -46,7 +46,6 @@ public final class Notifier {
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(open)
-                .setFullScreenIntent(open, true)
                 .setAutoCancel(true)
                 .setShowWhen(true)
                 .setWhen(slot)
@@ -66,10 +65,5 @@ public final class Notifier {
 
     static boolean canPost(Context c) {
         return c.getSystemService(NotificationManager.class).areNotificationsEnabled();
-    }
-
-    static boolean canFullScreen(Context c) {
-        if (Build.VERSION.SDK_INT < 34) return true;
-        return c.getSystemService(NotificationManager.class).canUseFullScreenIntent();
     }
 }

@@ -132,10 +132,14 @@ public class Motion {
     @Test public void ready() throws Exception {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         Shots.click(a, "Get started");
+        Shots.click(a, "Skip");
+        Shots.click(a, "Skip");
+        Shots.click(a, "Show me");
         Shots.click(a, "Continue");
         Shots.click(a, "Next");
         Shots.click(a, "Next");
         Shots.click(a, "Next");
+        Shots.click(a, "Agree and continue");
         Shots.click(a, "Do it later");
         LogoView logo = find(a, LogoView.class);
         Burst burst = find(a, Burst.class);

@@ -2,7 +2,7 @@
 # Builds WheredItGo.apk ("Where'd It Go?") without Gradle, using the classic Android build tools:
 #   aapt, javac, dx (dalvik-exchange), zipalign, apksigner.
 # On Ubuntu/Debian:  sudo apt install aapt dalvik-exchange zipalign apksigner default-jdk
-# ANDROID_JAR must be an Android 14 (API 34) framework jar. By default it uses tools/android-all-14.jar
+# The app targets Android 16 (API 36); it compiles against an Android 14 (API 34) framework jar, which has every API it uses. By default it uses tools/android-all-14.jar
 # (org.robolectric:android-all:14-robolectric-10818077 from Maven Central); an SDK platforms/android-34/android.jar works too.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -10,8 +10,8 @@ SRC="$ROOT/app/src/main"
 OUT="$ROOT/build"
 ANDROID_JAR="${ANDROID_JAR:-$ROOT/tools/android-all-14.jar}"
 PKG=com.selfcheck.pulse
-VERSION_CODE=6
-VERSION_NAME=3.0
+VERSION_CODE=7
+VERSION_NAME=3.1
 DX="$(command -v dalvik-exchange || command -v dx)"
 if [ ! -f "$ANDROID_JAR" ]; then
   mkdir -p "$(dirname "$ANDROID_JAR")"
@@ -28,7 +28,7 @@ sed "s#<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">#<
 
 # 2. Resources -> R.java + resources-only APK
 aapt package -f -m -J "$OUT/gen" -M "$OUT/AndroidManifest.xml" -S "$SRC/res" -A "$SRC/assets" -I "$ANDROID_JAR" \
-    --min-sdk-version 26 --target-sdk-version 34 --version-code $VERSION_CODE --version-name $VERSION_NAME \
+    --min-sdk-version 26 --target-sdk-version 36 --version-code $VERSION_CODE --version-name $VERSION_NAME \
     -F "$OUT/resources.apk"
 
 # 3. Java -> class files (Java 8 bytecode, no lambdas, so dx can convert it)

@@ -76,12 +76,28 @@ public final class Overlay {
             wm.addView(root, lp);
             current = root;
             currentWm = wm;
+            listenForBack(root);
             card.setAlpha(0f);
             card.setTranslationY(Ui.dp(c, 60));
             card.animate().alpha(1f).translationY(0).setDuration(380).setInterpolator(new DecelerateInterpolator(2f)).start();
         } catch (RuntimeException ex) {
             current = null;
         }
+    }
+
+    /** Android 16 sends Back to this callback rather than as a key press, so Back closes the card either way. */
+    private static void listenForBack(final View root) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        root.post(new Runnable() {
+            @Override public void run() {
+                android.window.OnBackInvokedDispatcher d = root.findOnBackInvokedDispatcher();
+                if (d == null) return;
+                d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                        new android.window.OnBackInvokedCallback() {
+                            @Override public void onBackInvoked() { dismiss(); }
+                        });
+            }
+        });
     }
 
     static void dismiss() {

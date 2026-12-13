@@ -15,6 +15,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
@@ -167,10 +168,10 @@ public final class ScrollUi {
         return row;
     }
 
-    /** The app's mark on a rounded square. */
+    /** The app's own icon from the phone (a letter tile if it isn't installed). */
     static View badge(Context c, ScrollCount.App app, int sizeDp) {
         View t = new View(c);
-        t.setBackground(new AppLogo(app.pkg));
+        t.setBackground(AppLogo.of(c, app));
         t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return t;
     }
@@ -271,7 +272,64 @@ public final class ScrollUi {
         return row;
     }
 
-    static void openAccessibility(Activity a) { go(a, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+    /**
+     * Opens Accessibility settings, but only after the person has agreed to the disclosure.
+     * Play asks for that screen right before the settings, so without consent the disclosure comes first.
+     */
+    static void openAccessibility(final Activity a) {
+        if (ScrollCount.consented(a)) { go(a, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return; }
+        final Dialog d = new Dialog(a);
+        LinearLayout sheet = sheet(a, d);
+        sheet.addView(Ui.title(a, "Before you *turn it on*", 34, Ui.INK));
+        TextView sub = Ui.text(a, DISCLOSURE_LEAD, 15, Ui.SUB, Ui.REGULAR);
+        sub.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 16));
+        sheet.addView(sub);
+        sheet.addView(disclosure(a), Ui.lp(-1, -2));
+        TextView agree = Ui.colorButton(a, "Agree and continue", Ui.SCROLL);
+        agree.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ScrollCount.setConsented(a, true);
+                d.dismiss();
+                go(a, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            }
+        });
+        sheet.addView(agree, Ui.lpm(a, -1, -2, 0, 16, 0, 0));
+        TextView no = Ui.softButton(a, "Not now");
+        no.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        sheet.addView(no, Ui.lpm(a, -1, -2, 0, 10, 0, 0));
+        // On a short phone the points and both buttons may not fit, so the whole sheet scrolls.
+        ScrollView scroll = new ScrollView(a);
+        scroll.setFillViewport(true);
+        scroll.addView(sheet, Ui.lp(-1, -2));
+        show(d, scroll);
+    }
+
+    static final String DISCLOSURE_LEAD = "The counter uses Android's Accessibility service. Here is exactly what that lets it do.";
+
+    /** What the counter reads and never reads: the prominent disclosure shown before Accessibility settings. */
+    static View disclosure(Context c) {
+        LinearLayout g = Ui.group(c);
+        g.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 4));
+        String[][] points = {
+                {"What it reads", "Only inside Instagram, YouTube, Snapchat and Pinterest: the names of the screens that scroll, like the reels feed. That's how it adds one for each new reel, post, story, Short or pin."},
+                {"What it never reads", "Your messages, photos, passwords or anything you type. It gets nothing at all from other apps, so bank and payment apps stay out of its sight."},
+                {"Where it goes", "Nowhere. Counts are kept on this phone. Nothing is sent, shared or sold, and there are no ads."},
+                {"You're in charge", "Turn it off any time in Accessibility settings or in this app's Settings. Some bank apps ask you to turn Accessibility apps off while you pay."},
+        };
+        for (int i = 0; i < points.length; i++) {
+            if (i > 0) g.addView(Ui.divider(c, Ui.LINE_SOFT));
+            LinearLayout row = Ui.vbox(c);
+            row.setPadding(0, Ui.dp(c, 12), 0, Ui.dp(c, 12));
+            row.addView(Ui.text(c, points[i][0], 15, Ui.INK, Ui.MEDIUM));
+            TextView t = Ui.text(c, points[i][1], 14, Ui.SUB, Ui.REGULAR);
+            t.setPadding(0, Ui.dp(c, 3), 0, 0);
+            row.addView(t);
+            g.addView(row);
+        }
+        return g;
+    }
 
     static void openAppInfo(Activity a) {
         go(a, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName())));

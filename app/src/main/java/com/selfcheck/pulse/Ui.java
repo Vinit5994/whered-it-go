@@ -28,6 +28,9 @@ public final class Ui {
     private Ui() {}
 
     // Page and surfaces: warm paper, white cards, near-black type
+    /** The public privacy policy (GitHub Pages, from docs/privacy.html in the repo). */
+    public static final String PRIVACY_URL = "https://vinit5994.github.io/whered-it-go/privacy.html";
+
     public static final int BG = 0xFFF6F3EE;
     public static final int SURFACE = 0xFFFFFFFF;
     public static final int SURFACE_2 = 0xFFF0ECE5;
@@ -86,6 +89,25 @@ public final class Ui {
         } catch (RuntimeException e) {
             // Keep the system fonts.
         }
+    }
+
+    /**
+     * Android 15+ draws every app edge to edge (behind the status and navigation bars). This pads a
+     * screen's root by the bars and, when typing, by the keyboard, so nothing hides under them.
+     */
+    public static void fitBars(final android.view.View root) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return;
+        final int l = root.getPaddingLeft(), t = root.getPaddingTop(), r = root.getPaddingRight(), b = root.getPaddingBottom();
+        root.setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener() {
+            @Override public android.view.WindowInsets onApplyWindowInsets(android.view.View v, android.view.WindowInsets in) {
+                android.graphics.Insets bars = in.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = in.getInsets(android.view.WindowInsets.Type.ime());
+                v.setPadding(l + bars.left, t + bars.top, r + bars.right, b + Math.max(bars.bottom, ime.bottom));
+                return android.view.WindowInsets.CONSUMED;
+            }
+        });
+        root.requestApplyInsets();
     }
 
     public static int dp(Context c, float v) {

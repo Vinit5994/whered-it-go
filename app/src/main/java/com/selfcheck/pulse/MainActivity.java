@@ -36,6 +36,10 @@ public class MainActivity extends Activity {
     /** Setup pages: SETUP + 0 is the welcome, SETUP + 1..n the steps in {@link #flow}, then the ready page. */
     private static final int SETUP = 10;
     private static final int CHOOSE = 1, TIME_WHEN = 2, TIME_ACCESS = 3, SCROLL_APPS = 4, SCROLL_ACCESS = 5;
+    /** First-run story before the setup proper: two quick guesses, then what they add up to. */
+    private static final int STORY_HOURS = 6, STORY_REELS = 7, STORY_REVEAL = 8;
+    /** What the counter reads and never reads, agreed to right before Accessibility settings. */
+    private static final int SCROLL_CONSENT = 9;
 
     private Prefs p;
     private FrameLayout content;
@@ -95,7 +99,9 @@ public class MainActivity extends Activity {
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         nav = buildNav();
         root.addView(nav, Ui.lp(-1, -2));
+        Ui.fitBars(root);
         setContentView(root);
+        listenForBack();
         page = p.setupDone() ? firstTab() : SETUP;
         render();
     }
@@ -118,17 +124,35 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (!goBack()) super.onBackPressed();
+    }
+
+    /**
+     * Android 16 no longer calls onBackPressed for apps that target it; Back comes through this callback
+     * instead. When there is nowhere left to go inside the app, it leaves like the system would.
+     */
+    private void listenForBack() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, new android.window.OnBackInvokedCallback() {
+                    @Override public void onBackInvoked() {
+                        if (!goBack()) moveTaskToBack(true);
+                    }
+                });
+    }
+
+    /** Steps back one screen inside the app; false when already on the first screen. */
+    boolean goBack() {
         if (isSetup(page)) {
             int i = page - SETUP;
-            if (i > flow.length) { go(firstTab()); return; }
-            if (i > 1) { go(page - 1); return; }
-            if (i == 1) { go(p.setupDone() ? returnTab : SETUP); return; }
-            super.onBackPressed();
-            return;
+            if (i > flow.length) { go(firstTab()); return true; }
+            if (i > 1) { go(page - 1); return true; }
+            if (i == 1) { go(p.setupDone() ? returnTab : SETUP); return true; }
+            return false;
         }
-        if (page == TAB_TIME && timeHistory) { timeHistory = false; render(); return; }
-        if (page != firstTab()) { go(firstTab()); return; }
-        super.onBackPressed();
+        if (page == TAB_TIME && timeHistory) { timeHistory = false; render(); return true; }
+        if (page != firstTab()) { go(firstTab()); return true; }
+        return false;
     }
 
     /** The tab that opens first: Time, unless only Scroll is in use. */
@@ -305,13 +329,26 @@ public class MainActivity extends Activity {
 
     /** Sets up one part later, from its tab: just that part's two steps. */
     private void startFlow(int part) {
-        flow = part == PartIcon.TIME ? new int[]{TIME_WHEN, TIME_ACCESS} : new int[]{SCROLL_APPS, SCROLL_ACCESS};
+        if (part == PartIcon.TIME) flow = new int[]{TIME_WHEN, TIME_ACCESS};
+        else if (ScrollCount.consented(this)) flow = new int[]{SCROLL_APPS, SCROLL_ACCESS};
+        else flow = new int[]{SCROLL_APPS, SCROLL_CONSENT, SCROLL_ACCESS};
         returnTab = page;
         go(SETUP + 1);
     }
 
     private int partOf(int step) {
-        return step == TIME_WHEN || step == TIME_ACCESS ? PartIcon.TIME : step == CHOOSE ? -1 : PartIcon.SCROLL;
+        if (step == TIME_WHEN || step == TIME_ACCESS) return PartIcon.TIME;
+        if (step == SCROLL_APPS || step == SCROLL_CONSENT || step == SCROLL_ACCESS) return PartIcon.SCROLL;
+        return -1;
+    }
+
+    private static boolean isStory(int step) { return step == STORY_HOURS || step == STORY_REELS || step == STORY_REVEAL; }
+
+    /** How many story pages open the flow; they sit outside the "Step n of m" count. */
+    private int storyCount() {
+        int n = 0;
+        for (int s : flow) if (isStory(s)) n++;
+        return n;
     }
 
     /** Last step done: switch on what was set up and show the ready page. */
@@ -348,11 +385,14 @@ public class MainActivity extends Activity {
         // A bare spacer must have a fixed height: with wrap_content it grows to the whole screen and
         // pushes the step below the fold (the blank Step 1 seen on a real phone).
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        top.addView(Ui.text(this, "Step " + step + " of " + flow.length, 13, Ui.MUTED, Ui.MEDIUM));
+        final int story = storyCount();
+        final boolean storyPage = isStory(id);
+        top.addView(Ui.text(this, storyPage ? (step + " of " + story) : "Step " + (step - story) + " of " + (flow.length - story), 13, Ui.MUTED, Ui.MEDIUM));
         col.addView(top, Ui.lp(-1, -2));
         gap(col, 8);
         LinearLayout bar = Ui.hbox(this);
-        for (int i = 1; i <= flow.length; i++) {
+        int from = storyPage ? 1 : story + 1, to = storyPage ? story : flow.length;
+        for (int i = from; i <= to; i++) {
             FrameLayout seg = new FrameLayout(this);
             seg.setBackground(Ui.round(Ui.LINE, Ui.dp(this, 2)));
             View fill = new View(this);
@@ -367,7 +407,7 @@ public class MainActivity extends Activity {
                 fill.animate().scaleX(1f).setDuration(500).setStartDelay(120).setInterpolator(Ui.EASE).start();
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 3), 1);
-            if (i > 1) lp.leftMargin = Ui.dp(this, 6);
+            if (i > from) lp.leftMargin = Ui.dp(this, 6);
             bar.addView(seg, lp);
         }
         col.addView(bar, Ui.lp(-1, -2));
@@ -379,7 +419,61 @@ public class MainActivity extends Activity {
         View extra = null;
         int part = partOf(id);
         if (part >= 0) parts.add(partTag(part));
-        if (id == CHOOSE) {
+        if (id == STORY_HOURS || id == STORY_REELS) {
+            final boolean hours = id == STORY_HOURS;
+            parts.add(Ui.title(this, hours ? "How long are you on your *phone* each day?" : "How many reels do you *scroll* a day?", 42, Ui.INK));
+            parts.add(lead(hours ? "A rough guess is fine. Nobody sees this but you."
+                    : "Your best guess, counting Instagram reels, YouTube Shorts, Snapchat and Pinterest together."));
+            String[] labels = hours ? new String[]{"Under 2 hours", "2 to 4 hours", "4 to 6 hours", "More than 6 hours"}
+                    : new String[]{"Hardly any", "About 50", "About 150", "300 or more"};
+            final float[] values = hours ? new float[]{1.5f, 3f, 5f, 7f} : new float[]{5f, 50f, 150f, 300f};
+            LinearLayout list = Ui.vbox(this);
+            for (int i = 0; i < labels.length; i++) {
+                final float v = values[i];
+                if (i > 0) list.addView(Ui.space(this, 10));
+                list.addView(choice(labels[i], new Runnable() {
+                    @Override public void run() {
+                        if (hours) ScrollCount.setGuess(MainActivity.this, ScrollCount.guessReels(MainActivity.this), v);
+                        else ScrollCount.setGuess(MainActivity.this, Math.round(v), ScrollCount.guessHours(MainActivity.this));
+                        advance();
+                    }
+                }), Ui.lp(-1, -2));
+            }
+            parts.add(list);
+            foot = Ui.text(this, "Stays on this phone.", 13, Ui.MUTED, Ui.REGULAR);
+            primary = Ui.linkButton(this, "Skip", Ui.SUB);
+            primary.setGravity(Gravity.CENTER);
+        } else if (id == STORY_REVEAL) {
+            float hours = ScrollCount.guessHours(this);
+            int reels = ScrollCount.guessReels(this);
+            parts.add(Ui.title(this, hours > 0 || reels > 0 ? "Here's what that *adds up to*" : "Let's find out where it *goes*", 42, Ui.INK));
+            if (hours > 0 || reels > 0) parts.add(lead("Worked out from your guesses, over one year."));
+            java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance();
+            if (hours > 0) parts.add(bigFact(nf.format(Math.round(hours * 365 / 24)) + " days",
+                    "on your phone, about 1 in every " + Math.max(2, Math.round(16 / hours)) + " waking hours"));
+            if (reels > 5) parts.add(bigFact(nf.format(reels * 365L) + " reels",
+                    "about " + nf.format(Math.round(reels * 365L * 20 / 3600.0)) + " hours, if each takes 20 seconds"));
+            parts.add(lead("Guesses are usually low. This app shows the real numbers, day by day, so you can decide what to keep."));
+            foot = Ui.text(this, "Next, pick what to track.", 13, Ui.MUTED, Ui.REGULAR);
+            primary = Ui.primaryButton(this, "Show me");
+        } else if (id == SCROLL_CONSENT) {
+            parts.add(Ui.title(this, "Before you *turn it on*", 42, Ui.INK));
+            parts.add(lead(ScrollUi.DISCLOSURE_LEAD));
+            parts.add(ScrollUi.disclosure(this));
+            foot = Ui.text(this, "Tap Agree to go on. Not now skips the counter for now.", 13, Ui.MUTED, Ui.REGULAR);
+            primary = Ui.colorButton(this, "Agree and continue", Ui.SCROLL);
+            TextView notNow = Ui.linkButton(this, "Not now", Ui.SUB);
+            notNow.setGravity(Gravity.CENTER);
+            notNow.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    // Skip the Accessibility step too: without consent it must not be offered.
+                    int next = page + 1;
+                    if (next - SETUP <= flow.length && flow[next - SETUP - 1] == SCROLL_ACCESS) page = next;
+                    advance();
+                }
+            });
+            extra = notNow;
+        } else if (id == CHOOSE) {
             parts.add(Ui.title(this, "What do you want to *track?*", 42, Ui.INK));
             parts.add(lead("Pick one or both. Each has its own tab, and you can change this any time."));
             final View[] cards = new View[2];
@@ -483,8 +577,12 @@ public class MainActivity extends Activity {
         primary.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (id == CHOOSE) {
+                    int at = page;
                     buildFlow();
-                    go(SETUP + 2);
+                    go(at + 1);
+                } else if (id == SCROLL_CONSENT) {
+                    ScrollCount.setConsented(MainActivity.this, true);
+                    advance();
                 } else if (openSettings) {
                     ScrollUi.openAccessibility(MainActivity.this);
                 } else {
@@ -500,9 +598,16 @@ public class MainActivity extends Activity {
     /** First-run steps for what is picked on the first step. */
     private void buildFlow() {
         List<Integer> f = new ArrayList<>();
+        f.add(STORY_HOURS);
+        f.add(STORY_REELS);
+        f.add(STORY_REVEAL);
         f.add(CHOOSE);
         if (wantTime) { f.add(TIME_WHEN); f.add(TIME_ACCESS); }
-        if (wantScroll) { f.add(SCROLL_APPS); f.add(SCROLL_ACCESS); }
+        if (wantScroll) {
+            f.add(SCROLL_APPS);
+            if (!ScrollCount.consented(this)) f.add(SCROLL_CONSENT);
+            f.add(SCROLL_ACCESS);
+        }
         flow = new int[f.size()];
         for (int i = 0; i < flow.length; i++) flow[i] = f.get(i);
     }
@@ -563,6 +668,34 @@ public class MainActivity extends Activity {
         TextView t = Ui.text(this, s, 16, Ui.SUB, Ui.REGULAR);
         t.setLineSpacing(0, 1.15f);
         return t;
+    }
+
+    /** One answer on a story question: a full-width row that saves and moves on when tapped. */
+    private TextView choice(String label, final Runnable pick) {
+        TextView t = Ui.text(this, label, 17, Ui.INK, Ui.MEDIUM);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setMinHeight(Ui.dp(this, 60));
+        t.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
+        t.setBackground(Ui.ripple(Ui.roundStroke(Ui.SURFACE, Ui.dp(this, 20), Ui.dp(this, 1), Ui.LINE), Ui.dp(this, 20)));
+        t.setClickable(true);
+        t.setFocusable(true);
+        Ui.pressable(t);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { pick.run(); }
+        });
+        return t;
+    }
+
+    /** A big number with a line under it, for the story's reveal page. */
+    private View bigFact(String number, String line) {
+        LinearLayout box = Ui.vbox(this);
+        box.setBackground(Ui.round(Ui.SURFACE, Ui.dp(this, 24)));
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 18));
+        box.addView(Ui.title(this, number, 40, Ui.INK));
+        TextView l = Ui.text(this, line, 15, Ui.SUB, Ui.REGULAR);
+        l.setPadding(0, Ui.dp(this, 4), 0, 0);
+        box.addView(l);
+        return box;
     }
 
     /** Puts soft glowing orbs of colour behind a page. */
@@ -650,7 +783,7 @@ public class MainActivity extends Activity {
             LinearLayout one = Ui.hbox(this);
             one.setGravity(Gravity.CENTER_VERTICAL);
             View dot = new View(this);
-            dot.setBackground(new AppLogo(ScrollCount.APPS[i].pkg));
+            dot.setBackground(AppLogo.of(this, ScrollCount.APPS[i]));
             one.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
             TextView c = Ui.text(this, String.valueOf(counts[i]), 12, Ui.SUB, Ui.MEDIUM);
             c.setPadding(Ui.dp(this, 6), 0, 0, 0);
@@ -1361,6 +1494,17 @@ public class MainActivity extends Activity {
             }
         });
         data.addView(clear);
+        data.addView(Ui.divider(this, Ui.LINE_SOFT));
+        TextView privacy = Ui.linkButton(this, "Privacy policy", Ui.INK);
+        privacy.setMinHeight(Ui.dp(this, 56));
+        privacy.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Ui.PRIVACY_URL)));
+                } catch (RuntimeException ignored) {}
+            }
+        });
+        data.addView(privacy);
         col.addView(data, Ui.lp(-1, -2));
         col.addView(Ui.grow(this));
         TextView foot = Ui.text(this, "Everything stays on this phone. " + Ui.APP_NAME + " has no account and no internet access.", 13, Ui.MUTED, Ui.REGULAR);

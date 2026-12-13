@@ -106,6 +106,12 @@ public class Shots {
         save(a, "01-welcome");
         saveScroll(a, "01b-welcome-full");
         click(a, "Get started");
+        save(a, "02a-story-hours");
+        click(a, "2 to 4 hours");
+        save(a, "02b-story-reels");
+        click(a, "About 150");
+        save(a, "02c-story-reveal");
+        click(a, "Show me");
         save(a, "02-choose");
         click(a, "Continue");
         save(a, "03-time-when");
@@ -114,6 +120,9 @@ public class Shots {
         click(a, "Next");
         save(a, "05-scroll-apps");
         click(a, "Next");
+        save(a, "05b-scroll-consent");
+        saveScroll(a, "05c-scroll-consent-full");
+        click(a, "Agree and continue");
         save(a, "06-scroll-access");
         click(a, "Do it later");
         save(a, "07-ready");
@@ -124,6 +133,10 @@ public class Shots {
     @Test public void scrollOnlySetup() throws Exception {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         click(a, "Get started");
+        click(a, "Skip");
+        click(a, "Skip");
+        save(a, "09a-story-skipped");
+        click(a, "Show me");
         tab(a, "Time, picked");
         save(a, "09-choose-scroll-only");
     }

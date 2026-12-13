@@ -37,8 +37,6 @@ public class CheckInActivity extends Activity {
         } else {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
-        getWindow().setStatusBarColor(Ui.DARK);
-        getWindow().setNavigationBarColor(Ui.DARK);
         load(getIntent());
     }
 
@@ -96,6 +94,7 @@ public class CheckInActivity extends Activity {
 
         scroll.addView(col, new FrameLayout.LayoutParams(-1, -1));
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        Ui.fitBars(root);
         setContentView(root);
 
         card.setAlpha(0f);
