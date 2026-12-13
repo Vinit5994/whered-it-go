@@ -87,6 +87,11 @@ public class Shots {
         return out;
     }
 
+    static View find(Activity a, Class<?> cls) {
+        for (View v : all(a.getWindow().getDecorView())) if (cls.isInstance(v) && v.isShown()) return v;
+        return null;
+    }
+
     static void click(Activity a, String s) {
         for (View v : all(a.getWindow().getDecorView())) {
             if (v instanceof TextView && ((TextView) v).getText().toString().equals(s) && v.isShown()) { v.performClick(); break; }
@@ -106,12 +111,36 @@ public class Shots {
         save(a, "01-welcome");
         saveScroll(a, "01b-welcome-full");
         click(a, "Get started");
-        save(a, "02a-story-hours");
-        click(a, "2 to 4 hours");
-        save(a, "02b-story-reels");
-        click(a, "About 150");
-        save(a, "02c-story-reveal");
+        save(a, "02a-q-age");
+        click(a, "25 to 34");
+        save(a, "02b-q-hours");
+        click(a, "Next");
+        save(a, "02c-q-top-app");
+        click(a, "Instagram");
+        ((android.widget.SeekBar) find(a, android.widget.SeekBar.class)).setProgress(15);
+        save(a, "02d-q-reels");
+        click(a, "Next");
+        save(a, "02e-q-morning");
+        click(a, "I check it in bed");
+        save(a, "02f-q-feel");
+        click(a, "Guilty");
+        click(a, "Read");
+        click(a, "Work out");
+        save(a, "02g-q-free");
+        click(a, "Next");
+        save(a, "02h-r-days");
+        click(a, "Keep going");
+        save(a, "02i-r-years");
+        click(a, "Keep going");
+        save(a, "02j-r-reels");
         click(a, "Show me");
+        save(a, "02k-mirror");
+        click(a, "Let's do it");
+        save(a, "02l-plan");
+        click(a, "Set my goal");
+        save(a, "02m-pledge");
+        Story.setPledged(a, true);
+        click(a, "Skip");
         save(a, "02-choose");
         click(a, "Continue");
         save(a, "03-time-when");
@@ -133,10 +162,16 @@ public class Shots {
     @Test public void scrollOnlySetup() throws Exception {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         click(a, "Get started");
-        click(a, "Skip");
-        click(a, "Skip");
+        for (int i = 0; i < 6; i++) click(a, "Skip");
+        click(a, "Next");
         save(a, "09a-story-skipped");
+        click(a, "Keep going");
+        click(a, "Keep going");
         click(a, "Show me");
+        save(a, "09b-mirror-skipped");
+        click(a, "Let's do it");
+        click(a, "Set my goal");
+        click(a, "Skip");
         tab(a, "Time, picked");
         save(a, "09-choose-scroll-only");
     }

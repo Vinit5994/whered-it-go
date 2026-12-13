@@ -36,8 +36,6 @@ public class MainActivity extends Activity {
     /** Setup pages: SETUP + 0 is the welcome, SETUP + 1..n the steps in {@link #flow}, then the ready page. */
     private static final int SETUP = 10;
     private static final int CHOOSE = 1, TIME_WHEN = 2, TIME_ACCESS = 3, SCROLL_APPS = 4, SCROLL_ACCESS = 5;
-    /** First-run story before the setup proper: two quick guesses, then what they add up to. */
-    private static final int STORY_HOURS = 6, STORY_REELS = 7, STORY_REVEAL = 8;
     /** What the counter reads and never reads, agreed to right before Accessibility settings. */
     private static final int SCROLL_CONSENT = 9;
 
@@ -342,7 +340,7 @@ public class MainActivity extends Activity {
         return -1;
     }
 
-    private static boolean isStory(int step) { return step == STORY_HOURS || step == STORY_REELS || step == STORY_REVEAL; }
+    private static boolean isStory(int step) { return Story.isStory(step); }
 
     /** How many story pages open the flow; they sit outside the "Step n of m" count. */
     private int storyCount() {
@@ -387,7 +385,7 @@ public class MainActivity extends Activity {
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         final int story = storyCount();
         final boolean storyPage = isStory(id);
-        top.addView(Ui.text(this, storyPage ? (step + " of " + story) : "Step " + (step - story) + " of " + (flow.length - story), 13, Ui.MUTED, Ui.MEDIUM));
+        top.addView(Ui.text(this, storyPage ? Story.section(id) : "Step " + (step - story) + " of " + (flow.length - story), 13, Ui.MUTED, Ui.MEDIUM));
         col.addView(top, Ui.lp(-1, -2));
         gap(col, 8);
         LinearLayout bar = Ui.hbox(this);
@@ -419,43 +417,16 @@ public class MainActivity extends Activity {
         View extra = null;
         int part = partOf(id);
         if (part >= 0) parts.add(partTag(part));
-        if (id == STORY_HOURS || id == STORY_REELS) {
-            final boolean hours = id == STORY_HOURS;
-            parts.add(Ui.title(this, hours ? "How long are you on your *phone* each day?" : "How many reels do you *scroll* a day?", 42, Ui.INK));
-            parts.add(lead(hours ? "A rough guess is fine. Nobody sees this but you."
-                    : "Your best guess, counting Instagram reels, YouTube Shorts, Snapchat and Pinterest together."));
-            String[] labels = hours ? new String[]{"Under 2 hours", "2 to 4 hours", "4 to 6 hours", "More than 6 hours"}
-                    : new String[]{"Hardly any", "About 50", "About 150", "300 or more"};
-            final float[] values = hours ? new float[]{1.5f, 3f, 5f, 7f} : new float[]{5f, 50f, 150f, 300f};
-            LinearLayout list = Ui.vbox(this);
-            for (int i = 0; i < labels.length; i++) {
-                final float v = values[i];
-                if (i > 0) list.addView(Ui.space(this, 10));
-                list.addView(choice(labels[i], new Runnable() {
-                    @Override public void run() {
-                        if (hours) ScrollCount.setGuess(MainActivity.this, ScrollCount.guessReels(MainActivity.this), v);
-                        else ScrollCount.setGuess(MainActivity.this, Math.round(v), ScrollCount.guessHours(MainActivity.this));
-                        advance();
-                    }
-                }), Ui.lp(-1, -2));
-            }
-            parts.add(list);
-            foot = Ui.text(this, "Stays on this phone.", 13, Ui.MUTED, Ui.REGULAR);
-            primary = Ui.linkButton(this, "Skip", Ui.SUB);
-            primary.setGravity(Gravity.CENTER);
-        } else if (id == STORY_REVEAL) {
-            float hours = ScrollCount.guessHours(this);
-            int reels = ScrollCount.guessReels(this);
-            parts.add(Ui.title(this, hours > 0 || reels > 0 ? "Here's what that *adds up to*" : "Let's find out where it *goes*", 42, Ui.INK));
-            if (hours > 0 || reels > 0) parts.add(lead("Worked out from your guesses, over one year."));
-            java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance();
-            if (hours > 0) parts.add(bigFact(nf.format(Math.round(hours * 365 / 24)) + " days",
-                    "on your phone, about 1 in every " + Math.max(2, Math.round(16 / hours)) + " waking hours"));
-            if (reels > 5) parts.add(bigFact(nf.format(reels * 365L) + " reels",
-                    "about " + nf.format(Math.round(reels * 365L * 20 / 3600.0)) + " hours, if each takes 20 seconds"));
-            parts.add(lead("Guesses are usually low. This app shows the real numbers, day by day, so you can decide what to keep."));
-            foot = Ui.text(this, "Next, pick what to track.", 13, Ui.MUTED, Ui.REGULAR);
-            primary = Ui.primaryButton(this, "Show me");
+        Runnable storyPrimary = null;
+        if (isStory(id)) {
+            StoryUi.Page pg = StoryUi.build(this, id, new Runnable() {
+                @Override public void run() { advance(); }
+            });
+            parts.addAll(pg.parts);
+            primary = pg.primary;
+            foot = pg.foot;
+            extra = pg.extra;
+            storyPrimary = pg.onPrimary;
         } else if (id == SCROLL_CONSENT) {
             parts.add(Ui.title(this, "Before you *turn it on*", 42, Ui.INK));
             parts.add(lead(ScrollUi.DISCLOSURE_LEAD));
@@ -574,6 +545,7 @@ public class MainActivity extends Activity {
         foot.setPadding(0, 0, 0, Ui.dp(this, 12));
         col.addView(foot, Ui.lp(-1, -2));
         final boolean openSettings = id == SCROLL_ACCESS && !ScrollCount.serviceOn(this);
+        final Runnable onStoryPrimary = storyPrimary;
         primary.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (id == CHOOSE) {
@@ -583,6 +555,8 @@ public class MainActivity extends Activity {
                 } else if (id == SCROLL_CONSENT) {
                     ScrollCount.setConsented(MainActivity.this, true);
                     advance();
+                } else if (onStoryPrimary != null) {
+                    onStoryPrimary.run();
                 } else if (openSettings) {
                     ScrollUi.openAccessibility(MainActivity.this);
                 } else {
@@ -598,9 +572,7 @@ public class MainActivity extends Activity {
     /** First-run steps for what is picked on the first step. */
     private void buildFlow() {
         List<Integer> f = new ArrayList<>();
-        f.add(STORY_HOURS);
-        f.add(STORY_REELS);
-        f.add(STORY_REVEAL);
+        for (int st : Story.STEPS) f.add(st);
         f.add(CHOOSE);
         if (wantTime) { f.add(TIME_WHEN); f.add(TIME_ACCESS); }
         if (wantScroll) {
@@ -668,34 +640,6 @@ public class MainActivity extends Activity {
         TextView t = Ui.text(this, s, 16, Ui.SUB, Ui.REGULAR);
         t.setLineSpacing(0, 1.15f);
         return t;
-    }
-
-    /** One answer on a story question: a full-width row that saves and moves on when tapped. */
-    private TextView choice(String label, final Runnable pick) {
-        TextView t = Ui.text(this, label, 17, Ui.INK, Ui.MEDIUM);
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setMinHeight(Ui.dp(this, 60));
-        t.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
-        t.setBackground(Ui.ripple(Ui.roundStroke(Ui.SURFACE, Ui.dp(this, 20), Ui.dp(this, 1), Ui.LINE), Ui.dp(this, 20)));
-        t.setClickable(true);
-        t.setFocusable(true);
-        Ui.pressable(t);
-        t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { pick.run(); }
-        });
-        return t;
-    }
-
-    /** A big number with a line under it, for the story's reveal page. */
-    private View bigFact(String number, String line) {
-        LinearLayout box = Ui.vbox(this);
-        box.setBackground(Ui.round(Ui.SURFACE, Ui.dp(this, 24)));
-        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 18));
-        box.addView(Ui.title(this, number, 40, Ui.INK));
-        TextView l = Ui.text(this, line, 15, Ui.SUB, Ui.REGULAR);
-        l.setPadding(0, Ui.dp(this, 4), 0, 0);
-        box.addView(l);
-        return box;
     }
 
     /** Puts soft glowing orbs of colour behind a page. */

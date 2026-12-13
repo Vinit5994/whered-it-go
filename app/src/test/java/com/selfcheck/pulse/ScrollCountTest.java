@@ -238,4 +238,33 @@ public class ScrollCountTest {
         }
         return out;
     }
+
+    @Test public void storyMathsComeFromTheAnswers() {
+        assertEquals(46, Story.daysPerYear(3f));
+        assertEquals(5, Story.wakingShare(3f));
+        assertEquals(2, Story.wakingShare(10f));
+        assertEquals(0, Story.wakingShare(0f));
+        assertEquals(5.6f, Story.yearsTo75(3f, 1), 0.001f);
+        assertEquals("counted from 30 when age is skipped", 5.6f, Story.yearsTo75(3f, -1), 0.001f);
+        assertEquals(54750L, Story.reelsPerYear(150));
+        assertEquals(90, Story.backMinutes(3f, 50));
+        assertEquals("30 min", Story.duration(30));
+        assertEquals("1 hour", Story.duration(60));
+        assertEquals("1 hour 30 min", Story.duration(90));
+        assertEquals("3 hours", Story.duration(180));
+        assertEquals("read", Story.join(java.util.Arrays.asList("read")));
+        assertEquals("read and work out", Story.join(java.util.Arrays.asList("read", "work out")));
+        assertEquals("a, b and c", Story.join(java.util.Arrays.asList("a", "b", "c")));
+    }
+
+    @Test public void guessCardOnlyWithAGuessAndAFullDay() {
+        Application app = RuntimeEnvironment.getApplication();
+        assertNull(ScrollUi.guessCard(app, 0, 300));
+        assertNull(ScrollUi.guessCard(app, 150, 0));
+        View over = ScrollUi.guessCard(app, 150, 312);
+        assertNotNull(over);
+        assertTrue(String.valueOf(over.getContentDescription()).contains("162 more than you thought, 108% over your own guess."));
+        View under = ScrollUi.guessCard(app, 150, 100);
+        assertTrue(String.valueOf(under.getContentDescription()).contains("50 under your guess."));
+    }
 }

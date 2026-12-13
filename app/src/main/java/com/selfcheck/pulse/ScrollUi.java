@@ -74,6 +74,14 @@ public final class ScrollUi {
         anim.add(hero);
         col.addView(Ui.space(a, 24));
 
+        // Their guess from setup against a real, full day
+        View guess = guessCard(a, ScrollCount.guessReels(a), yesterday);
+        if (guess != null) {
+            col.addView(guess, Ui.lp(-1, -2));
+            anim.add(guess);
+            col.addView(Ui.space(a, 24));
+        }
+
         // Each app's share of today, as one bar
         int on = 0;
         for (ScrollCount.App app : ScrollCount.APPS) if (ScrollCount.appOn(a, app.pkg)) on++;
@@ -236,6 +244,31 @@ public final class ScrollUi {
             g.addView(row, Ui.lp(-1, -2));
         }
         return g;
+    }
+
+    /** "You guessed 150 a day. Yesterday: 312." Only once there's a full day counted and a guess to hold it to. */
+    static View guessCard(Context c, int guess, int yesterday) {
+        if (guess <= 0 || yesterday <= 0) return null;
+        boolean over = yesterday > guess;
+        LinearLayout card = Ui.vbox(c);
+        card.setBackground(Ui.round(over ? 0xFFFDE9E7 : 0xFFE4F6EE, Ui.dp(c, 20)));
+        card.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 18), Ui.dp(c, 16));
+        card.addView(Ui.label(c, "Your guess vs real", over ? Ui.RED : Ui.GREEN));
+        TextView head = Ui.text(c, "You guessed " + Story.num(guess) + " a day. Yesterday it was " + Story.num(yesterday) + ".", 17, Ui.INK, Ui.MEDIUM);
+        head.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 2));
+        card.addView(head);
+        String line;
+        if (over) {
+            int pct = Math.round((yesterday - guess) * 100f / guess);
+            line = Story.num(yesterday - guess) + " more than you thought" + (pct >= 10 ? ", " + pct + "% over your own guess." : ".");
+        } else if (yesterday == guess) {
+            line = "Spot on. Now try to beat it.";
+        } else {
+            line = Story.num(guess - yesterday) + " under your guess. Keep it that way.";
+        }
+        card.addView(Ui.text(c, line, 14, Ui.SUB, Ui.REGULAR));
+        card.setContentDescription("You guessed " + guess + " a day. Yesterday it was " + yesterday + ". " + line);
+        return card;
     }
 
     static View popupRow(final Activity a, SettingsUi s) {

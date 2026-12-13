@@ -132,9 +132,14 @@ public class Motion {
     @Test public void ready() throws Exception {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         Shots.click(a, "Get started");
-        Shots.click(a, "Skip");
-        Shots.click(a, "Skip");
+        for (int i = 0; i < 6; i++) Shots.click(a, "Skip");
+        Shots.click(a, "Next");
+        Shots.click(a, "Keep going");
+        Shots.click(a, "Keep going");
         Shots.click(a, "Show me");
+        Shots.click(a, "Let's do it");
+        Shots.click(a, "Set my goal");
+        Shots.click(a, "Skip");
         Shots.click(a, "Continue");
         Shots.click(a, "Next");
         Shots.click(a, "Next");

@@ -71,6 +71,13 @@ public class AppFlowTest {
 
     private static boolean has(View root, String startsWith) { return text(root, startsWith) != null; }
 
+    private static boolean contains(View root, String part) {
+        for (View v : all(root)) {
+            if (v instanceof TextView && ((TextView) v).getText().toString().contains(part) && v.isShown()) return true;
+        }
+        return false;
+    }
+
     private static <T> T find(View root, Class<T> cls) {
         for (View v : all(root)) if (cls.isInstance(v)) return cls.cast(v);
         return null;
@@ -111,22 +118,87 @@ public class AppFlowTest {
         assertTrue(has(root, "scrolled today"));
         text(root, "Get started").performClick();
         idle();
-        // Story: two guesses, one tap each, then what they add up to over a year
-        assertTrue(has(root, "1 of 3"));
-        assertTrue(has(root, "How long are you on your phone each day?"));
-        text(root, "2 to 4 hours").performClick();
+        // Story, about you: one tap each, or a slider and Next
+        assertTrue(has(root, "About you"));
+        assertTrue(has(root, "First, how old are you?"));
+        text(root, "25 to 34").performClick();
         idle();
-        assertTrue(has(root, "How many reels do you scroll a day?"));
-        text(root, "About 150").performClick();
+        assertEquals(1, Story.age(app));
+        assertTrue(has(root, "How long are you on your phone each day?"));
+        android.widget.SeekBar hours = find(root, android.widget.SeekBar.class);
+        hours.setProgress(5);
+        assertTrue("slider shows the hours live", has(root, "3 hours"));
+        assertTrue(has(root, "That's 46 full days a year."));
+        text(root, "Next").performClick();
+        idle();
+        assertEquals(3f, ScrollCount.guessHours(app), 0.01f);
+        assertTrue(has(root, "Which app takes most of your time?"));
+        text(root, "Instagram").performClick();
+        idle();
+        assertEquals(ScrollCount.INSTAGRAM, Story.topApp(app));
+        assertTrue(has(root, "How many reels and posts do you scroll a day?"));
+        find(root, android.widget.SeekBar.class).setProgress(15);
+        assertTrue(has(root, "That's 54,750 a year."));
+        text(root, "Next").performClick();
         idle();
         assertEquals(150, ScrollCount.guessReels(app));
-        assertEquals(3f, ScrollCount.guessHours(app), 0.01f);
-        assertTrue(has(root, "Here's what that adds up to"));
+        text(root, "I check it in bed").performClick();
+        idle();
+        text(root, "Guilty").performClick();
+        idle();
+        assertTrue(has(root, "Two free hours a day. What would you do?"));
+        text(root, "Read").performClick();
+        text(root, "Work out").performClick();
+        text(root, "Sleep more").performClick();
+        text(root, "Learn a skill").performClick();
+        assertTrue("a fourth pick is refused", has(root, "That's 3."));
+        text(root, "Sleep more").performClick();
+        assertEquals(java.util.Arrays.asList(0, 1), Story.free(app));
+        text(root, "Next").performClick();
+        idle();
+        // Reality checks, only from the answers above
+        assertTrue(has(root, "Reality check 1 of 3"));
         assertTrue("3 h a day is 46 days a year", has(root, "46 days"));
+        assertTrue(contains(root, "1 in every 5 waking hours"));
+        assertTrue(has(root, "From your guess: 3 hours a day."));
+        text(root, "Keep going").performClick();
+        idle();
+        assertTrue(has(root, "Reality check 2 of 3"));
+        assertTrue("3 h a day from 30 to 75", has(root, "5.6 years"));
+        text(root, "Keep going").performClick();
+        idle();
         assertTrue(has(root, "54,750 reels"));
-        assertTrue(has(root, "about 304 hours"));
         text(root, "Show me").performClick();
         idle();
+        // Their answers played back
+        assertTrue(has(root, "Here's what you told me"));
+        assertTrue(has(root, "You're on your phone about 3 hours a day."));
+        assertTrue(has(root, "Instagram takes the most of it."));
+        assertTrue(has(root, "You reach for your phone before you're out of bed."));
+        assertTrue(has(root, "After a long scroll, you feel guilty."));
+        assertTrue(has(root, "And you'd rather read and work out."));
+        text(root, "Let's do it").performClick();
+        idle();
+        // Goal: 50% picked at first, a tap changes what you win back
+        assertTrue(has(root, "1 hour 30 min"));
+        text(root, "Cut 25%").performClick();
+        assertTrue(has(root, "45 min"));
+        text(root, "Set my goal").performClick();
+        idle();
+        assertEquals(25, Story.goal(app));
+        // Pledge: a tap does nothing, a 3 second hold commits
+        assertTrue(contains(root, "win back 45 min a day to read and work out."));
+        View hold = described(root, "Hold for 3 seconds to commit");
+        hold.performClick();
+        idle();
+        assertFalse(Story.pledged(app));
+        long t = SystemClock.uptimeMillis();
+        hold.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 10, 10, 0));
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1500));
+        assertFalse("not yet", Story.pledged(app));
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1600));
+        assertTrue(Story.pledged(app));
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         // Step 1: pick the parts (both are picked at first; a tap toggles)
         assertTrue(has(root, "What do you want to track?"));
         assertTrue(has(root, "Step 1 of 6"));
@@ -481,15 +553,29 @@ public class AppFlowTest {
         View root = c.get().getWindow().getDecorView();
         text(root, "Get started").performClick();
         idle();
-        // The story can be skipped; with no guesses it says nothing made up
-        text(root, "Skip").performClick();
-        idle();
-        text(root, "Skip").performClick();
-        idle();
+        // The whole story can be skipped; with no answers it says nothing made up
+        for (int i = 0; i < 7; i++) {
+            if (has(root, "Skip")) text(root, "Skip").performClick(); else text(root, "Next").performClick();
+            idle();
+        }
+        assertEquals(0, ScrollCount.guessReels(app));
+        assertEquals(0f, ScrollCount.guessHours(app), 0f);
         assertTrue(has(root, "Let's find out where it goes"));
-        assertFalse(has(root, "Here's what that adds up to"));
+        text(root, "Keep going").performClick();
+        idle();
+        assertTrue(has(root, "Small days add up to years"));
+        text(root, "Keep going").performClick();
+        idle();
         text(root, "Show me").performClick();
         idle();
+        assertTrue(has(root, "You skipped the questions"));
+        text(root, "Let's do it").performClick();
+        idle();
+        text(root, "Set my goal").performClick();
+        idle();
+        text(root, "Skip").performClick();
+        idle();
+        assertFalse(Story.pledged(app));
         described(root, "Time, picked").performClick();
         assertTrue(has(root, "Step 1 of 4"));
         text(root, "Continue").performClick();
