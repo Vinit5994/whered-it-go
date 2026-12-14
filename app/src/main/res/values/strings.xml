@@ -3,4 +3,5 @@
     <string name="scroll_watch_label">Where\'d It Go? scroll counter</string>
     <string name="scroll_watch_summary">Counts the reels, posts, stories, Shorts, pins and videos you scroll</string>
     <string name="scroll_watch_desc">Counts how many reels, posts and stories (Instagram), Shorts (YouTube), Spotlight videos and stories (Snapchat) pins (Pinterest), and posts and videos (X) you scroll each day, shows the count for a few seconds when you open one of those apps, and, if you set a daily limit, sends you to the home screen when a feed moves after you reach it. It only watches those five apps, only notices when a feed moves to the next item, and never reads what you watch, type or see. The count stays on this phone.</string>
+    <string name="widget_desc">Today\'s scroll count, your daily limit and your next check-in</string>
 </resources>

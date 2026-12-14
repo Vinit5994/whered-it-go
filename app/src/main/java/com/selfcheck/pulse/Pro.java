@@ -25,7 +25,7 @@ final class Pro {
 
     /** Last known answer from Google Play; checked again each time the app opens. */
     static boolean active(Context c) { return sp(c).getBoolean("active", false); }
-    static void setActive(Context c, boolean v) { sp(c).edit().putBoolean("active", v).apply(); }
+    static void setActive(Context c, boolean v) { sp(c).edit().putBoolean("active", v).apply(); Widget.refresh(c); }
 
     /** The one app Free counts in, and only its Reels. */
     static final String FREE_APP = ScrollCount.INSTAGRAM;

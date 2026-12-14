@@ -53,6 +53,11 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 - Light motion that turns off with the phone's "Remove animations" setting.
 - No account. Everything stays on the phone.
 
+### Home screen widget
+Shows how much you've scrolled today (Free: reels; Pro: across every app counted), a bar toward your daily limit
+that turns red once the feeds are locked (Pro), how today compares with yesterday, and the next check-in.
+It updates as you scroll and opens the app when tapped. Everything comes from what's already on the phone.
+
 ### Backup with a 12-word phrase (no account)
 - Settings → Back up to a file: shows a 12-word recovery phrase (standard BIP39 English list, 132 bits, made once per phone) and saves one `.wig` file where the user picks (Drive, storage, laptop).
 - The file is AES-256-GCM, key from PBKDF2-HMAC-SHA256 (210,000 rounds) over the phrase with a random salt. It holds check-ins, scroll counts, limits, settings and setup answers. Not Pro (Google Play restores it) and not the counter's consent (asked again on the new phone).

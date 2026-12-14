@@ -346,6 +346,54 @@ public class Shots {
         save(r, "58-restore-confirm");
     }
 
+    @Test public void widget() throws Exception {
+        long now = System.currentTimeMillis();
+        app.getSharedPreferences("scroll_counts", 0).edit().clear().commit();
+        ScrollCount.setTracking(app, true);
+        ScrollCount.add(app, ScrollCount.REEL, 160, now - 86_400_000L);
+        ScrollCount.add(app, ScrollCount.REEL, 118, now);
+        ScrollCount.add(app, ScrollCount.POST, 24, now);
+        Prefs p = new Prefs(app);
+        p.setSetupDone(true);
+        p.setTimeOn(true);
+        p.setEnabled(true);
+        java.util.Calendar at = java.util.Calendar.getInstance();
+        at.set(java.util.Calendar.HOUR_OF_DAY, 19);
+        at.set(java.util.Calendar.MINUTE, 45);
+        p.setNextAt(at.getTimeInMillis());
+        long when = at.getTimeInMillis() - 30 * 60_000L;
+        android.widget.LinearLayout home = new android.widget.LinearLayout(app);
+        home.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = Ui.dp(app, 24);
+        home.setPadding(pad, pad, pad, pad);
+        home.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF2B2F4A, 0xFF6E5BFF}));
+        String[] names = {"Pro, no limit", "Pro, limit 200", "Pro, limit reached", "Free"};
+        for (int i = 0; i < 4; i++) {
+            Pro.setActive(app, i < 3);
+            ScrollCount.setLimit(app, i == 1 ? 200 : i == 2 ? 120 : 0);
+            TextView label = new TextView(app);
+            label.setText(names[i]);
+            label.setTextColor(0xCCFFFFFF);
+            label.setPadding(0, i == 0 ? 0 : pad, 0, Ui.dp(app, 8));
+            home.addView(label);
+            android.widget.FrameLayout cell = new android.widget.FrameLayout(app);
+            cell.addView(Widget.views(app, when).apply(app, cell));
+            home.addView(cell, new android.widget.LinearLayout.LayoutParams(Ui.dp(app, 300), Ui.dp(app, 140)));
+        }
+        int w = app.getResources().getDisplayMetrics().widthPixels;
+        home.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        home.layout(0, 0, w, home.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(w, home.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        home.draw(new Canvas(b));
+        new java.io.File(dir).mkdirs();
+        FileOutputStream out = new FileOutputStream(dir + "/59-widget.png");
+        b.compress(Bitmap.CompressFormat.PNG, 100, out);
+        out.close();
+        Pro.setActive(app, false);
+        ScrollCount.setLimit(app, 0);
+    }
+
     @Test public void paywall() throws Exception {
         final java.util.List<Store.Plan> plans = java.util.Arrays.asList(
                 new Store.Plan(Pro.YEARLY, "₹1,499.00", 1_499_000_000L, "INR", "P1Y", 7, "y", null)

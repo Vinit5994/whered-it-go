@@ -56,6 +56,55 @@ public class ScrollCountTest {
         Pro.testStore = null;
     }
 
+    @Test public void widgetShowsTodayTheLimitAndTheNextCheckIn() {
+        long now = System.currentTimeMillis();
+        ScrollCount.setTracking(app, true);
+        ScrollCount.add(app, ScrollCount.REEL, 30, now - 86_400_000L);
+        ScrollCount.add(app, ScrollCount.REEL, 40, now);
+        ScrollCount.add(app, ScrollCount.POST, 2, now);
+        Widget.State s = Widget.state(app, now);
+        assertEquals("42", s.count);
+        assertTrue(s.unit, s.unit.startsWith("across "));
+        assertEquals("12 more than yesterday", s.note);
+        assertEquals("no limit, no bar", -1, s.barPercent);
+
+        ScrollCount.setLimit(app, 60);
+        s = Widget.state(app, now);
+        assertEquals(70, s.barPercent);
+        assertEquals("18 left of your 60 limit", s.note);
+        ScrollCount.add(app, ScrollCount.REEL, 30, now);
+        s = Widget.state(app, now);
+        assertTrue(s.full);
+        assertEquals(100, s.barPercent);
+        assertEquals("Limit reached. Feeds are locked till midnight.", s.note);
+
+        // Free counts reels only, and the limit is Pro
+        Pro.setActive(app, false);
+        s = Widget.state(app, now);
+        assertEquals("70", s.count);
+        assertEquals("reels", s.unit);
+        assertEquals(-1, s.barPercent);
+
+        ScrollCount.setTracking(app, false);
+        assertEquals("counting is off", Widget.state(app, now).unit);
+
+        Prefs p = new Prefs(app);
+        p.setSetupDone(true);
+        p.setTimeOn(true);
+        p.setEnabled(true);
+        p.setNextAt(now + 10 * 60_000L);
+        assertTrue(Widget.nextText(app, now), Widget.nextText(app, now).startsWith("Next check-in "));
+        p.setPausedUntil(now + 3_600_000L);
+        assertEquals("Check-ins paused", Widget.nextText(app, now));
+        p.setTimeOn(false);
+        assertNull(Widget.nextText(app, now));
+
+        // The views build from the layout, and the tap opens the app
+        android.widget.RemoteViews v = Widget.views(app, now);
+        View shown = v.apply(app, new android.widget.FrameLayout(app));
+        assertTrue(texts(shown).toString(), texts(shown).contains("counting is off"));
+    }
+
     @Test public void tellsTheFeedsApart() {
         assertEquals(ScrollCount.REEL, ScrollCount.kind(IG, REELS));
         assertEquals(ScrollCount.SHORT, ScrollCount.kind(YT, SHORTS));

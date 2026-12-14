@@ -20,8 +20,13 @@ public final class Alarms {
 
     public static void reschedule(Context c) { reschedule(c, System.currentTimeMillis()); }
 
-    /** Sets the alarm for the next slot strictly after {@code after}. */
+    /** Sets the alarm for the next slot strictly after {@code after}, and shows it on the widget. */
     public static void reschedule(Context c, long after) {
+        set(c, after);
+        Widget.refresh(c);
+    }
+
+    private static void set(Context c, long after) {
         Prefs p = new Prefs(c);
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         PendingIntent old = ringIntent(c, 0, PendingIntent.FLAG_NO_CREATE);

@@ -242,11 +242,12 @@ public final class ScrollCount {
         String key = KEY.charAt(kind) + dayKey(now);
         SharedPreferences s = sp(c);
         s.edit().putInt(key, s.getInt(key, 0) + n).apply();
+        Widget.refresh(c);
     }
 
     /** The Scroll part as a whole (off means nothing is counted or shown). */
     public static boolean tracking(Context c) { return sp(c).getBoolean("scroll_on", true); }
-    public static void setTracking(Context c, boolean v) { sp(c).edit().putBoolean("scroll_on", v).apply(); }
+    public static void setTracking(Context c, boolean v) { sp(c).edit().putBoolean("scroll_on", v).apply(); Widget.refresh(c); }
 
     /** The person agreed to the screen that says what the counter reads, before Accessibility settings. */
     public static boolean consented(Context c) { return sp(c).getBoolean("a11y_consent", false); }
@@ -260,7 +261,7 @@ public final class ScrollCount {
     }
 
     public static boolean appOn(Context c, String pkg) { return sp(c).getBoolean("app_" + pkg, true); }
-    public static void setAppOn(Context c, String pkg, boolean v) { sp(c).edit().putBoolean("app_" + pkg, v).apply(); }
+    public static void setAppOn(Context c, String pkg, boolean v) { sp(c).edit().putBoolean("app_" + pkg, v).apply(); Widget.refresh(c); }
 
     /** Switched on and part of their plan (Free counts Instagram's Reels, Pro all five apps). */
     public static boolean counted(Context c, String pkg) { return appOn(c, pkg) && Pro.counts(c, pkg); }
@@ -282,7 +283,7 @@ public final class ScrollCount {
     /** Hard lock: a daily limit on everything scrolled. At the limit the feeds close until midnight. 0 is off. */
     static final int[] LIMITS = {0, 25, 50, 100, 150, 200, 300};
     public static int limit(Context c) { return sp(c).getInt("daily_limit", 0); }
-    public static void setLimit(Context c, int v) { sp(c).edit().putInt("daily_limit", Math.max(0, v)).apply(); }
+    public static void setLimit(Context c, int v) { sp(c).edit().putInt("daily_limit", Math.max(0, v)).apply(); Widget.refresh(c); }
 
     /** At or past today's limit, so the feeds are locked. */
     public static boolean locked(Context c, long now) {
