@@ -99,7 +99,7 @@ public class PaywallActivity extends Activity implements Store.Listener {
         col.addView(lead);
 
         LinearLayout perks = Ui.group(this);
-        perks.addView(perk("Count all 4 apps", "Instagram, YouTube, Snapchat and Pinterest, not just " + Story.appName(Pro.freeApp(this))));
+        perks.addView(perk("Count all 5 apps", "Instagram, YouTube, Snapchat, Pinterest and X, not just " + Story.appName(Pro.freeApp(this))));
         perks.addView(Ui.divider(this, Ui.LINE_SOFT));
         perks.addView(perk("30 days of history", "Free keeps the last 7 days in view"));
         perks.addView(Ui.divider(this, Ui.LINE_SOFT));
@@ -317,7 +317,7 @@ public class PaywallActivity extends Activity implements Store.Listener {
         col.setGravity(Gravity.CENTER);
         col.setPadding(Ui.dp(this, 32), 0, Ui.dp(this, 32), 0);
         col.addView(Ui.title(this, "Pro is *on.*", 48, Ui.INK));
-        TextView t = Ui.text(this, "All four apps are counted from now on.", 16, Ui.SUB, Ui.REGULAR);
+        TextView t = Ui.text(this, "All five apps are counted from now on.", 16, Ui.SUB, Ui.REGULAR);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, Ui.dp(this, 10), 0, 0);
         col.addView(t);
@@ -336,7 +336,7 @@ public class PaywallActivity extends Activity implements Store.Listener {
         col.addView(Ui.label(this, Ui.APP_NAME + " Pro", Ui.SCROLL));
         col.addView(Ui.space(this, 8));
         col.addView(Ui.title(this, "You have *Pro.*", 44, Ui.INK));
-        TextView t = Ui.text(this, "All four apps are counted, with 30 days of history and export. Change or cancel your plan in Google Play.", 16, Ui.SUB, Ui.REGULAR);
+        TextView t = Ui.text(this, "All five apps are counted, with 30 days of history and export. Change or cancel your plan in Google Play.", 16, Ui.SUB, Ui.REGULAR);
         t.setLineSpacing(0, 1.15f);
         t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 24));
         col.addView(t);

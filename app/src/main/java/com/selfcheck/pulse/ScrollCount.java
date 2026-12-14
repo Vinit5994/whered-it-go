@@ -13,7 +13,7 @@ import java.util.Locale;
 
 /**
  * Counts what you scroll each day: Instagram Reels, posts and stories, YouTube Shorts, Snapchat
- * Spotlight and stories, and Pinterest pins. Everything stays on the phone.
+ * Spotlight and stories, Pinterest pins, and X posts and videos. Everything stays on the phone.
  *
  * Every count is an estimate. It adds one each time a feed moves on to a new item, judged from the
  * names of the scrolling screens. The apps can rename those screens in an update, which would stop a
@@ -26,9 +26,10 @@ public final class ScrollCount {
     public static final String YOUTUBE = "com.google.android.youtube";
     public static final String SNAPCHAT = "com.snapchat.android";
     public static final String PINTEREST = "com.pinterest";
+    public static final String X = "com.twitter.android";
 
-    public static final int NONE = 0, REEL = 1, SHORT = 2, POST = 3, STORY = 4, SPOTLIGHT = 5, SNAP_STORY = 6, PIN = 7;
-    private static final String KEY = "?rsptlni";
+    public static final int NONE = 0, REEL = 1, SHORT = 2, POST = 3, STORY = 4, SPOTLIGHT = 5, SNAP_STORY = 6, PIN = 7, X_POST = 8, X_VIDEO = 9;
+    private static final String KEY = "?rsptlnixv";
 
     /** One app the counter can watch, with what it counts there. */
     public static final class App {
@@ -55,6 +56,7 @@ public final class ScrollCount {
             new App(YOUTUBE, "YouTube", "Y", 0xFFE62117, 0xFFFFFFFF, SHORT),
             new App(SNAPCHAT, "Snapchat", "S", 0xFFFFE400, 0xFF111111, SPOTLIGHT, SNAP_STORY),
             new App(PINTEREST, "Pinterest", "P", 0xFFBD081C, 0xFFFFFFFF, PIN),
+            new App(X, "X", "X", 0xFF14171A, 0xFFFFFFFF, X_POST, X_VIDEO),
     };
 
     public static App app(String pkg) {
@@ -74,6 +76,8 @@ public final class ScrollCount {
     static final String[] YT_SHORT = {"reel_recycler", "reel_player", "reel_watch", "reel_time_bar", "shorts_"};
     static final String[] SNAP_SPOT = {"spotlight"};
     static final String[] SNAP_STORIES = {"opera", "story_viewer", "story_player", "playback"};
+    /** X's full-screen video player, swiped one video at a time. */
+    static final String[] X_VIDEOS = {"immersive", "video_player", "media_viewer", "fullscreen"};
 
     /** Which feed a scroll belongs to, from the view names of the scrolled view and its parents. */
     static int kind(String pkg, List<String> viewIds) {
@@ -96,6 +100,12 @@ public final class ScrollCount {
             for (String id : viewIds) if (id != null) return PIN;
             return NONE;
         }
+        if (X.equals(pkg)) {
+            if (any(viewIds, X_VIDEOS)) return X_VIDEO;
+            if (any(viewIds, NOT_WATCHING)) return NONE;
+            for (String id : viewIds) if (id != null) return X_POST;
+            return NONE;
+        }
         return NONE;
     }
 
@@ -109,7 +119,10 @@ public final class ScrollCount {
     }
 
     /** Full-screen feeds that move one item per swipe. The rest are lists that can pass many at once. */
-    static boolean onePerSwipe(int kind) { return kind == REEL || kind == SHORT || kind == STORY || kind == SPOTLIGHT || kind == SNAP_STORY; }
+    static boolean onePerSwipe(int kind) { return kind == REEL || kind == SHORT || kind == STORY || kind == SPOTLIGHT || kind == SNAP_STORY || kind == X_VIDEO; }
+
+    /** Long feeds of posts, counted by how far they move: Instagram's home feed and X's timeline. */
+    static boolean byDistance(int kind) { return kind == POST || kind == X_POST; }
 
     /** Turns a stream of scroll events into "moved on to new items" counts. One per app. */
     static final class Tracker {
@@ -147,7 +160,7 @@ public final class ScrollCount {
             long gap = now - lastEventAt;
             lastEventAt = now;
             lastKind = kind;
-            if (kind == POST) return feedPosts(fresh, gap, index, rows, deltaY, viewport);
+            if (byDistance(kind)) return feedPosts(fresh, gap, index, rows, deltaY, viewport);
             if (index >= 0) {
                 if (fresh || maxIndex < 0) { maxIndex = index; return 0; }
                 if (index <= maxIndex) return 0; // scrolling back to one already seen
@@ -248,7 +261,7 @@ public final class ScrollCount {
     public static boolean appOn(Context c, String pkg) { return sp(c).getBoolean("app_" + pkg, true); }
     public static void setAppOn(Context c, String pkg, boolean v) { sp(c).edit().putBoolean("app_" + pkg, v).apply(); }
 
-    /** Switched on and part of their plan (Free counts one app, Pro all four). */
+    /** Switched on and part of their plan (Free counts one app, Pro all five). */
     public static boolean counted(Context c, String pkg) { return appOn(c, pkg) && Pro.counts(c, pkg); }
 
     /** Names of the apps switched on, e.g. "Instagram, YouTube and Pinterest". */
@@ -325,7 +338,8 @@ public final class ScrollCount {
         switch (kind) {
             case REEL: return one ? "reel" : "reels";
             case SHORT: return one ? "Short" : "Shorts";
-            case POST: return one ? "post" : "posts";
+            case POST: case X_POST: return one ? "post" : "posts";
+            case X_VIDEO: return one ? "video" : "videos";
             case STORY: case SNAP_STORY: return one ? "story" : "stories";
             case SPOTLIGHT: return one ? "Spotlight video" : "Spotlight videos";
             case PIN: return one ? "pin" : "pins";

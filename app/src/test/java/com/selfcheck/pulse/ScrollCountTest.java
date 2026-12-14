@@ -124,6 +124,30 @@ public class ScrollCountTest {
         assertEquals(3, ScrollCount.count(app, ScrollCount.POST, T));
     }
 
+    @Test public void countsXPostsAndVideos() {
+        String x = ScrollCount.X;
+        List<String> timeline = Arrays.asList("com.twitter.android:id/list", "com.twitter.android:id/swipe_refresh_layout");
+        List<String> videos = Arrays.asList("com.twitter.android:id/immersive_video_pager", "android:id/content");
+        List<String> dms = Arrays.asList("com.twitter.android:id/conversation_list", "android:id/content");
+        assertEquals(ScrollCount.X_POST, ScrollCount.kind(x, timeline));
+        assertEquals(ScrollCount.X_VIDEO, ScrollCount.kind(x, videos));
+        assertEquals(ScrollCount.NONE, ScrollCount.kind(x, dms));
+        assertEquals("Posts and videos", ScrollCount.app(x).what());
+
+        ScrollWatch w = Robolectric.setupService(ScrollWatch.class);
+        w.handle(x, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, null, -1, T);
+        // The timeline is counted by distance, like Instagram's feed: 4800 px of a 2000 px list is 3 posts
+        for (int i = 0; i < 8; i++) w.handle(x, AccessibilityEvent.TYPE_VIEW_SCROLLED, timeline, i * 3, 5, 600, 2000, T + 1000 + i * 100L);
+        assertEquals(3, ScrollCount.count(app, ScrollCount.X_POST, T));
+        w.handle(x, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, null, -1, T + 5000);
+        for (int i = 0; i <= 4; i++) w.handle(x, AccessibilityEvent.TYPE_VIEW_SCROLLED, videos, i, T + 6000 + i * 1500L);
+        assertEquals(4, ScrollCount.count(app, ScrollCount.X_VIDEO, T));
+        assertEquals("X posts never mix with Instagram posts", 0, ScrollCount.count(app, ScrollCount.POST, T));
+        assertEquals("4 videos on X, 3 posts on X", ScrollWatch.topParts(app, T, 3));
+        assertEquals("3 posts and 4 videos", ScrollCount.breakdown(app, ScrollCount.app(x), T));
+        assertEquals(7, ScrollCount.total(app, T));
+    }
+
     @Test public void hardLockClosesTheFeedsAtTheLimit() {
         ScrollCount.setPopupOn(app, false);
         ScrollCount.setLimit(app, 5);
@@ -262,7 +286,7 @@ public class ScrollCountTest {
         ScrollCount.setTracking(app, false);
         w.handle(ScrollCount.SNAPCHAT, AccessibilityEvent.TYPE_VIEW_SCROLLED, spot, 9, T + 13_000);
         assertEquals(3, ScrollCount.count(app, ScrollCount.SPOTLIGHT, T));
-        assertEquals("Instagram, YouTube and Snapchat", ScrollCount.appsOnText(app));
+        assertEquals("Instagram, YouTube, Snapchat and X", ScrollCount.appsOnText(app));
     }
 
     @Test public void cardCanBeSwitchedOff() {
@@ -329,7 +353,7 @@ public class ScrollCountTest {
         w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 4, T + 63_000);
         w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 5, T + 64_000);
         assertTrue(ScrollCount.reels(app, T) > 0);
-        assertEquals("Instagram, YouTube, Snapchat and Pinterest", ScrollCount.appsOnText(app));
+        assertEquals("Instagram, YouTube, Snapchat, Pinterest and X", ScrollCount.appsOnText(app));
     }
 
     @Test public void freeScrollTabOffersTheOtherApps() {
@@ -340,8 +364,8 @@ public class ScrollCountTest {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         click(root(a), "Scroll");
         List<String> t = texts(root(a));
-        assertTrue(t.toString(), t.contains("Count YouTube, Snapchat and Pinterest too"));
-        assertTrue(t.contains("Free counts one app. Pro counts all four."));
+        assertTrue(t.toString(), t.contains("Count YouTube, Snapchat, Pinterest and X too"));
+        assertTrue(t.contains("Free counts one app. Pro counts all five."));
         click(root(a), "Settings");
         t = texts(root(a));
         assertTrue(t.toString(), t.contains("Counting Instagram, 7 days of history"));
@@ -386,7 +410,7 @@ public class ScrollCountTest {
             // Google Play reports the purchase: Pro turns on
             l[0].onPro(true);
             assertTrue(Pro.active(app));
-            assertTrue(texts(root(a)).contains("All four apps are counted from now on."));
+            assertTrue(texts(root(a)).contains("All five apps are counted from now on."));
         } finally {
             Pro.testStore = null;
         }

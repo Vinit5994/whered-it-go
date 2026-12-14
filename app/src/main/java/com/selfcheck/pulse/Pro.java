@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Free with Pro. Free counts one app (the one they scroll most, unless they pick another) and shows
- * 7 days of history; Pro counts all four apps, shows 30 days and exports. Time check-ins are free.
+ * 7 days of history; Pro counts all five apps, shows 30 days and exports. Time check-ins are free.
  */
 final class Pro {
     private Pro() {}

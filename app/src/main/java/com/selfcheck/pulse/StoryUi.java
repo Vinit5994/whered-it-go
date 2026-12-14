@@ -95,7 +95,7 @@ final class StoryUi {
                 break;
             }
             case Story.Q_REELS: {
-                title(p, a, "How many reels and posts do you *scroll* a day?", "Your best guess across Instagram, YouTube, Snapchat and Pinterest. Most people guess low.");
+                title(p, a, "How many reels and posts do you *scroll* a day?", "Your best guess across Instagram, YouTube, Snapchat, Pinterest and X. Most people guess low.");
                 int now = ScrollCount.guessReels(a) > 0 ? ScrollCount.guessReels(a) : 100;
                 final int[] reels = {now};
                 final TextView big = Ui.figure(a, reelsText(now), 56, Ui.INK);

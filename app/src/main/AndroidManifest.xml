@@ -12,12 +12,13 @@
     <!-- Google Play Billing, for Pro. The billing library adds this too in the Gradle build. -->
     <uses-permission android:name="com.android.vending.BILLING" />
 
-    <!-- Lets the app see whether these four apps are installed, to show their own icons. -->
+    <!-- Lets the app see whether these five apps are installed, to show their own icons. -->
     <queries>
         <package android:name="com.instagram.android" />
         <package android:name="com.google.android.youtube" />
         <package android:name="com.snapchat.android" />
         <package android:name="com.pinterest" />
+        <package android:name="com.twitter.android" />
     </queries>
 
     <application

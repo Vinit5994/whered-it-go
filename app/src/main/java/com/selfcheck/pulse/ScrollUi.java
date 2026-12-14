@@ -195,7 +195,7 @@ public final class ScrollUi {
         return t;
     }
 
-    /** The four app badges in a row. */
+    /** The app badges in a row. */
     static View badges(Context c, int sizeDp) {
         LinearLayout row = Ui.hbox(c);
         for (int i = 0; i < ScrollCount.APPS.length; i++) {
@@ -279,7 +279,7 @@ public final class ScrollUi {
         String now = Story.appName(Pro.freeApp(a));
         new android.app.AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle("Free counts one app")
-                .setMessage("You're counting " + now + ". Count " + app.name + " instead, or get Pro to count all four.")
+                .setMessage("You're counting " + now + ". Count " + app.name + " instead, or get Pro to count all five.")
                 .setPositiveButton("See Pro", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         PaywallActivity.open(a, PaywallActivity.FROM_APP + app.pkg);
@@ -306,7 +306,7 @@ public final class ScrollUi {
         row.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
         LinearLayout texts = Ui.vbox(a);
         texts.addView(Ui.text(a, "Count " + Story.join(names) + " too", 15, Ui.INK, Ui.MEDIUM));
-        texts.addView(Ui.text(a, "Free counts one app. Pro counts all four.", 13, Ui.MUTED, Ui.REGULAR));
+        texts.addView(Ui.text(a, "Free counts one app. Pro counts all five.", 13, Ui.MUTED, Ui.REGULAR));
         row.addView(texts, Ui.weight(1));
         TextView tag = Ui.text(a, "Pro", 13, 0xFFFFFFFF, Ui.MEDIUM);
         tag.setPadding(Ui.dp(a, 12), Ui.dp(a, 5), Ui.dp(a, 12), Ui.dp(a, 6));
@@ -504,7 +504,7 @@ public final class ScrollUi {
         LinearLayout g = Ui.group(c);
         g.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 4));
         String[][] points = {
-                {"What it reads", "Only inside Instagram, YouTube, Snapchat and Pinterest: the names of the screens that scroll, like the reels feed. That's how it adds one for each new reel, post, story, Short or pin. If you set a daily limit, it sends you to the home screen when a feed moves after you reach it."},
+                {"What it reads", "Only inside Instagram, YouTube, Snapchat, Pinterest and X: the names of the screens that scroll, like the reels feed. That's how it adds one for each new reel, post, story, Short, pin or video. If you set a daily limit, it sends you to the home screen when a feed moves after you reach it."},
                 {"What it never reads", "Your messages, photos, passwords or anything you type. It gets nothing at all from other apps, so bank and payment apps stay out of its sight."},
                 {"Where it goes", "Nowhere. Counts are kept on this phone. Nothing is sent, shared or sold, and there are no ads."},
                 {"You're in charge", "Turn it off any time in Accessibility settings or in this app's Settings. Some bank apps ask you to turn Accessibility apps off while you pay."},
@@ -606,7 +606,7 @@ public final class ScrollUi {
         sub.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 16));
         sheet.addView(sub);
         sheet.addView(accessSteps(a), Ui.lp(-1, -2));
-        TextView note = Ui.text(a, "It only watches Instagram, YouTube, Snapchat and Pinterest, notices when a feed moves to the next item, and never reads what's on screen. Counts are close, not exact, and stay on this phone.", 13, Ui.MUTED, Ui.REGULAR);
+        TextView note = Ui.text(a, "It only watches Instagram, YouTube, Snapchat, Pinterest and X, notices when a feed moves to the next item, and never reads what's on screen. Counts are close, not exact, and stay on this phone.", 13, Ui.MUTED, Ui.REGULAR);
         note.setPadding(0, Ui.dp(a, 14), 0, Ui.dp(a, 16));
         sheet.addView(note);
         TextView open = Ui.colorButton(a, "Open settings", Ui.SCROLL);

@@ -456,7 +456,7 @@ public class MainActivity extends Activity {
             // A tap changes the steps that follow, so the page is drawn again with the new count.
             cards[0] = option(PartIcon.TIME, "Time", "Every 15 minutes your phone buzzes for 2 seconds and asks what you just did. You write one line and rate it.",
                     new Runnable() { @Override public void run() { wantTime = !wantTime; buildFlow(); render(); } });
-            cards[1] = option(PartIcon.SCROLL, "Scroll", "Counts the reels, posts, stories, Shorts and pins you scroll on Instagram, YouTube, Snapchat and Pinterest.",
+            cards[1] = option(PartIcon.SCROLL, "Scroll", "Counts the reels, posts, stories, Shorts and pins you scroll on Instagram, YouTube, Snapchat, Pinterest and X.",
                     new Runnable() { @Override public void run() { wantScroll = !wantScroll; buildFlow(); render(); } });
             styleOption(cards[0], PartIcon.TIME, wantTime);
             styleOption(cards[1], PartIcon.SCROLL, wantScroll);
@@ -501,7 +501,7 @@ public class MainActivity extends Activity {
         } else if (id == SCROLL_APPS) {
             settingsUi = new SettingsUi(this, null);
             parts.add(Ui.title(this, "Which apps should I *count?*", 42, Ui.INK));
-            parts.add(lead("Each new reel, post, story, Short or pin you scroll past adds one."));
+            parts.add(lead("Each new reel, post, story, Short, pin or video you scroll past adds one."));
             parts.add(ScrollUi.appsGroup(this, settingsUi, null));
             LinearLayout pop = Ui.group(this);
             pop.addView(ScrollUi.popupRow(this, settingsUi));
@@ -511,7 +511,7 @@ public class MainActivity extends Activity {
         } else {
             boolean on = ScrollCount.serviceOn(this);
             parts.add(Ui.title(this, on ? "The counter is *on*" : "Turn on the *counter*", 42, Ui.INK));
-            parts.add(lead(on ? "It's counting from now. Open Instagram, YouTube, Snapchat or Pinterest and it adds up as you scroll."
+            parts.add(lead(on ? "It's counting from now. Open Instagram, YouTube, Snapchat, Pinterest or X and it adds up as you scroll."
                     : "Android only lets an app notice scrolling through Accessibility. You switch it on once, in your phone's settings."));
             parts.add(ScrollUi.statusRow(this));
             if (!on) {
@@ -719,13 +719,13 @@ public class MainActivity extends Activity {
         card.addView(partTag(PartIcon.SCROLL));
         LinearLayout row = Ui.hbox(this);
         row.setGravity(Gravity.BOTTOM);
-        TextView n = Ui.figure(this, "64", 56, Ui.INK);
+        TextView n = Ui.figure(this, "72", 56, Ui.INK);
         row.addView(n);
         TextView w = Ui.text(this, "scrolled today", 15, Ui.SUB, Ui.REGULAR);
         w.setPadding(Ui.dp(this, 10), 0, 0, Ui.dp(this, 8));
         row.addView(w, Ui.weight(1));
         card.addView(row, Ui.lpm(this, -1, -2, 0, 10, 0, 14));
-        int[] counts = {41, 12, 6, 5};
+        int[] counts = {41, 12, 6, 5, 8};
         int[] colors = new int[ScrollCount.APPS.length];
         for (int i = 0; i < colors.length; i++) colors[i] = ScrollCount.APPS[i].color;
         StackBar bar = new StackBar(this);
@@ -745,7 +745,7 @@ public class MainActivity extends Activity {
             apps.addView(one, Ui.weight(1));
         }
         card.addView(apps, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
-        card.setContentDescription("Example: 64 scrolled today. Instagram 41, YouTube 12, Snapchat 6, Pinterest 5");
+        card.setContentDescription("Example: 72 scrolled today. Instagram 41, YouTube 12, Snapchat 6, Pinterest 5, X 8");
         return card;
     }
 
@@ -1345,7 +1345,7 @@ public class MainActivity extends Activity {
         row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
         LinearLayout texts = Ui.vbox(this);
         texts.addView(Ui.text(this, pro ? "Pro is on" : "Free", 16, Ui.INK, Ui.REGULAR));
-        texts.addView(Ui.text(this, pro ? "All four apps, 30 days of history, export"
+        texts.addView(Ui.text(this, pro ? "All five apps, 30 days of history, export"
                 : "Counting " + Story.appName(Pro.freeApp(this)) + ", 7 days of history", 13, Ui.MUTED, Ui.REGULAR));
         row.addView(texts, Ui.weight(1));
         g.addView(row);

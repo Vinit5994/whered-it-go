@@ -21,8 +21,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Watches only Instagram, YouTube, Snapchat and Pinterest (set in res/xml/scroll_watch.xml). It reads
- * which screen is scrolling, never what is on it, counts each new reel, post, story, Short or pin, and
+ * Watches only Instagram, YouTube, Snapchat, Pinterest and X (set in res/xml/scroll_watch.xml). It reads
+ * which screen is scrolling, never what is on it, counts each new reel, post, story, Short, pin or video, and
  * shows today's count for a few seconds when one of those apps opens. Nothing leaves the phone.
  */
 public class ScrollWatch extends AccessibilityService {
@@ -245,6 +245,7 @@ public class ScrollWatch extends AccessibilityService {
             int k = all.get(i)[0];
             String w = ScrollCount.text(k, all.get(i)[1]);
             if (k == ScrollCount.SNAP_STORY) w += " on Snapchat";
+            if (k == ScrollCount.X_POST || k == ScrollCount.X_VIDEO) w += " on X";
             sb.append(w);
         }
         return sb.toString();

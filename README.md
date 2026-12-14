@@ -9,7 +9,7 @@ You write one honest line. Stars for how well it went are optional. Every answer
 so at the end of the day you can see exactly where your time went.
 
 An optional second part, **Scroll**, counts the reels, posts, stories, Shorts and pins you scroll past on
-Instagram, YouTube, Snapchat and Pinterest. Use either part alone, or both.
+Instagram, YouTube, Snapchat, Pinterest and X. Use either part alone, or both.
 
 ## What it does
 The app has two parts, each with its own tab and colour: **Time** (orange) and **Scroll** (indigo), plus **Settings**.
@@ -36,7 +36,7 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 
 ### Scroll
 - Counts per app: Instagram reels, posts and stories; YouTube Shorts; Snapchat Spotlight videos and stories;
-  Pinterest pins. Each app can be switched off.
+  Pinterest pins; X posts and videos. Each app can be switched off.
 - The Scroll tab shows today's total, a row per app with what it was ("37 reels, 16 posts and 7 stories"),
   the change against yesterday, and the last 7 days.
 - Optional small card with today's count for a few seconds when you open one of the apps.
@@ -44,8 +44,8 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
   and a lock screen until midnight. Chats and search still work. While locked, the limit can only go down.
 - Feed posts are counted by how far the feed moves (about one post per 80% of the feed's height), not by list
   rows, since each post is several rows and photo carousels scroll sideways.
-- It is an Accessibility service that only watches those four apps, notices when a feed moves to a new item,
-  and never reads what is on screen. Counts are estimates. Snapchat, Pinterest, Instagram posts and stories are
+- It is an Accessibility service that only watches those five apps, notices when a feed moves to a new item,
+  and never reads what is on screen. Counts are estimates. Snapchat, Pinterest, X, Instagram posts and stories are
   recognised by the names of their screens, which have not been checked on a real phone; if a count stays at 0,
   Settings > "What it sees" shows the screen names it saw, so the names in `ScrollCount.java` can be fixed.
 
@@ -55,7 +55,7 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 
 ### Free and Pro
 - Free: Time check-ins, and Scroll counts one app (the one picked as "takes most of my time", or another they swap to), with 7 days of history.
-- Pro: all four apps, 30 days of history and CSV export. A Google Play subscription "pro" with base plans "yearly" and "monthly"; a free-trial offer on a base plan shows as a trial. The offer opens once after the pledge, then only from locked spots.
+- Pro: all five apps, 30 days of history and CSV export. A Google Play subscription "pro" with base plans "yearly" and "monthly"; a free-trial offer on a base plan shows as a trial. The offer opens once after the pledge, then only from locked spots.
 - Billing code is in `app/src/billing` (Google Play Billing Library 9.2.1) and only goes into the Gradle build. `build.sh` makes a test build without it, where the offer says Pro isn't available.
 - Before release: in Play Console, create the subscription "pro" with base plans "yearly" and "monthly" (and a 7-day free-trial offer), then test with license testers on a testing track.
 
