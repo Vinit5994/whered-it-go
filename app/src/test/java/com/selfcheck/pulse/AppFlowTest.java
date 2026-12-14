@@ -252,20 +252,16 @@ public class AppFlowTest {
         assertTrue(has(root, "Which apps should I count?"));
         assertTrue(has(root, "Snapchat"));
         assertTrue(contains(root, "Spotlight videos and stories"));
-        // Free counts one app: Instagram, the one they said takes most of their time
-        assertEquals(ScrollCount.INSTAGRAM, Pro.freeApp(app));
+        // Free counts Instagram Reels; the other apps are Pro
+        assertTrue(contains(root, "Reels free"));
         assertTrue(contains(root, "Pro · "));
         described(root, "Pinterest").performClick();
-        android.app.AlertDialog swap = (android.app.AlertDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestDialog();
-        assertNotNull("switching on a second app offers a swap or Pro", swap);
-        assertFalse(ScrollCount.counted(app, ScrollCount.PINTEREST));
-        swap.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
         idle();
-        assertEquals(ScrollCount.PINTEREST, Pro.freeApp(app));
-        assertTrue(ScrollCount.counted(app, ScrollCount.PINTEREST));
-        assertFalse(ScrollCount.counted(app, ScrollCount.INSTAGRAM));
-        described(root, "Pinterest").performClick();
-        assertFalse(ScrollCount.appOn(app, ScrollCount.PINTEREST));
+        Intent toPro = shadowOf(c.get()).getNextStartedActivity();
+        assertNotNull("switching on Pinterest on Free opens Pro", toPro);
+        assertEquals(PaywallActivity.FROM_APP + ScrollCount.PINTEREST, toPro.getStringExtra(PaywallActivity.EXTRA_FROM));
+        assertFalse(ScrollCount.counted(app, ScrollCount.PINTEREST));
+        assertTrue(ScrollCount.counted(app, ScrollCount.INSTAGRAM));
         int[] next = place(root, text(root, "Next"));
         assertTrue("Next on screen: " + next[0] + "-" + next[1] + " of " + next[2], next[1] <= next[2]);
         text(root, "Next").performClick();
@@ -326,6 +322,14 @@ public class AppFlowTest {
         text(root, "Show 30 days").performClick();
         idle();
         assertTrue(has(root, "average, last 30 days"));
+        // Pro also shows every day since the first check-in
+        text(root, "Show all time").performClick();
+        idle();
+        assertTrue(has(root, "All time"));
+        assertTrue(contains(root, "average, all "));
+        text(root, "Show 7 days").performClick();
+        idle();
+        assertTrue(has(root, "average this week"));
         // The Scroll tab asks to turn the counter on
         tab(root, "Scroll");
         idle();

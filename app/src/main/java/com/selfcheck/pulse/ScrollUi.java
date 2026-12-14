@@ -236,7 +236,7 @@ public final class ScrollUi {
 
     // ---------------- Setup steps ----------------
 
-    /** One switch per app, in the Scroll colour. On Free only one app counts; switching on another offers a swap or Pro. */
+    /** One switch per app, in the Scroll colour. On Free only Instagram counts (its Reels); the others open Pro. */
     static View appsGroup(final Activity a, final SettingsUi s, final Runnable onChange) {
         final LinearLayout g = Ui.group(a);
         fillApps(a, s, g, onChange);
@@ -253,17 +253,15 @@ public final class ScrollUi {
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.dp(a, 32), Ui.dp(a, 32));
             bl.rightMargin = Ui.dp(a, 14);
             row.addView(badge(a, app, 32), bl);
-            final boolean free = pro || app.pkg.equals(Pro.freeApp(a));
-            String desc = free ? app.what() : "Pro · " + app.what();
+            final boolean free = pro || Pro.FREE_APP.equals(app.pkg);
+            String desc = pro ? app.what() : free ? "Reels free · posts and stories with Pro" : "Pro · " + app.what();
             row.addView(s.switchRow(app.name, desc, ScrollCount.counted(a, app.pkg), new CompoundButton.OnCheckedChangeListener() {
                 @Override public void onCheckedChanged(final CompoundButton b, boolean v) {
                     if (v && !free) {
                         b.setOnCheckedChangeListener(null);
                         b.setChecked(false);
                         b.setOnCheckedChangeListener(this);
-                        swap(a, app, new Runnable() {
-                            @Override public void run() { fillApps(a, s, g, onChange); if (onChange != null) onChange.run(); }
-                        });
+                        PaywallActivity.open(a, PaywallActivity.FROM_APP + app.pkg);
                         return;
                     }
                     ScrollCount.setAppOn(a, app.pkg, v);
@@ -274,39 +272,15 @@ public final class ScrollUi {
         }
     }
 
-    /** "Free counts one app": count this one instead, or see Pro. */
-    static void swap(final Activity a, final ScrollCount.App app, final Runnable done) {
-        String now = Story.appName(Pro.freeApp(a));
-        new android.app.AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setTitle("Free counts one app")
-                .setMessage("You're counting " + now + ". Count " + app.name + " instead, or get Pro to count all five.")
-                .setPositiveButton("See Pro", new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                        PaywallActivity.open(a, PaywallActivity.FROM_APP + app.pkg);
-                    }
-                })
-                .setNegativeButton("Count " + app.name, new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                        Pro.setFreeApp(a, app.pkg);
-                        ScrollCount.setAppOn(a, app.pkg, true);
-                        done.run();
-                    }
-                })
-                .show();
-    }
-
     /** On Free, a row under today's apps for the ones not counted. Null on Pro. */
     static View lockedRow(final Activity a) {
         if (Pro.active(a)) return null;
-        java.util.List<String> names = new java.util.ArrayList<>();
-        for (ScrollCount.App app : ScrollCount.APPS) if (!Pro.counts(a, app.pkg)) names.add(app.name);
-        if (names.isEmpty()) return null;
         LinearLayout row = Ui.hbox(a);
         row.setMinimumHeight(Ui.dp(a, 56));
         row.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
         LinearLayout texts = Ui.vbox(a);
-        texts.addView(Ui.text(a, "Count " + Story.join(names) + " too", 15, Ui.INK, Ui.MEDIUM));
-        texts.addView(Ui.text(a, "Free counts one app. Pro counts all five.", 13, Ui.MUTED, Ui.REGULAR));
+        texts.addView(Ui.text(a, "Count posts, stories, Shorts and more", 15, Ui.INK, Ui.MEDIUM));
+        texts.addView(Ui.text(a, "Free counts Instagram Reels. Pro counts everything in all five apps.", 13, Ui.MUTED, Ui.REGULAR));
         row.addView(texts, Ui.weight(1));
         TextView tag = Ui.text(a, "Pro", 13, 0xFFFFFFFF, Ui.MEDIUM);
         tag.setPadding(Ui.dp(a, 12), Ui.dp(a, 5), Ui.dp(a, 12), Ui.dp(a, 6));
@@ -361,14 +335,16 @@ public final class ScrollUi {
         row.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
         LinearLayout texts = Ui.vbox(a);
         texts.addView(Ui.text(a, "Daily limit", 16, Ui.INK, Ui.REGULAR));
-        String desc = limit <= 0 ? "Hard lock: feeds close when you hit it"
+        boolean pro = Pro.active(a);
+        String desc = !pro ? "Pro · hard lock: feeds close when you hit it"
+                : limit <= 0 ? "Hard lock: feeds close when you hit it"
                 : ScrollCount.locked(a, now) ? "Reached. Feeds are locked until midnight"
                 : "Feeds close at " + limit + " until midnight";
         TextView d = Ui.text(a, desc, 13, Ui.MUTED, Ui.REGULAR);
         d.setPadding(0, Ui.dp(a, 2), Ui.dp(a, 10), 0);
         texts.addView(d);
         row.addView(texts, Ui.weight(1));
-        row.addView(Ui.text(a, ScrollCount.limitText(limit), 15, limit > 0 ? Ui.SCROLL : Ui.SUB, Ui.MEDIUM));
+        row.addView(Ui.text(a, pro ? ScrollCount.limitText(limit) : "Pro", 15, limit > 0 || !pro ? Ui.SCROLL : Ui.SUB, Ui.MEDIUM));
         row.setClickable(true);
         row.setFocusable(true);
         row.setContentDescription("Daily limit, " + ScrollCount.limitText(limit) + ". " + desc);
@@ -383,7 +359,7 @@ public final class ScrollUi {
         int limit = ScrollCount.limit(a);
         String text;
         int color;
-        if (limit <= 0) { text = "Set a daily limit"; color = Ui.SCROLL; }
+        if (limit <= 0 || !Pro.active(a)) { text = "Set a daily limit"; color = Ui.SCROLL; }
         else if (today >= limit) { text = "Locked until midnight · limit " + limit; color = Ui.RED; }
         else { text = (limit - today) + " left before the lock at " + limit; color = Ui.SUB; }
         TextView t = Ui.linkButton(a, text, color);
@@ -396,6 +372,7 @@ public final class ScrollUi {
 
     /** Pick the daily limit. While locked, only a lower limit can be picked until tomorrow. */
     static void limitSheet(final Activity a, final Runnable after) {
+        if (!Pro.active(a)) { PaywallActivity.open(a, PaywallActivity.FROM_LIMIT); return; }
         final long now = System.currentTimeMillis();
         final boolean locked = ScrollCount.locked(a, now);
         final Dialog d = new Dialog(a);

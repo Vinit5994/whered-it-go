@@ -26,7 +26,7 @@ import java.util.Locale;
  */
 public class PaywallActivity extends Activity implements Store.Listener {
     static final String EXTRA_FROM = "from";
-    static final String FROM_STORY = "story", FROM_HISTORY = "history", FROM_EXPORT = "export", FROM_SETTINGS = "settings";
+    static final String FROM_STORY = "story", FROM_HISTORY = "history", FROM_EXPORT = "export", FROM_SETTINGS = "settings", FROM_LIMIT = "limit";
     static final String FROM_APP = "app:";
 
     private final List<Store.Plan> plans = new ArrayList<>();
@@ -99,9 +99,11 @@ public class PaywallActivity extends Activity implements Store.Listener {
         col.addView(lead);
 
         LinearLayout perks = Ui.group(this);
-        perks.addView(perk("Count all 5 apps", "Instagram, YouTube, Snapchat, Pinterest and X, not just " + Story.appName(Pro.freeApp(this))));
+        perks.addView(perk("Count everything", "Posts and stories, YouTube, Snapchat, Pinterest and X, not just Reels"));
         perks.addView(Ui.divider(this, Ui.LINE_SOFT));
-        perks.addView(perk("30 days of history", "Free keeps the last 7 days in view"));
+        perks.addView(perk("Hard lock", "Close the feeds when you hit your daily limit"));
+        perks.addView(Ui.divider(this, Ui.LINE_SOFT));
+        perks.addView(perk("All your history", "Every day since you started. Free shows the last 7"));
         perks.addView(Ui.divider(this, Ui.LINE_SOFT));
         perks.addView(perk("Export your check-ins", "Every block, rating and note as a spreadsheet"));
         col.addView(perks, Ui.lp(-1, -2));
@@ -164,13 +166,14 @@ public class PaywallActivity extends Activity implements Store.Listener {
         String f = from();
         if (f.startsWith(FROM_APP)) {
             String name = Story.appName(f.substring(FROM_APP.length()));
-            return "Free counts one app. Counting " + (name == null ? "more apps" : name) + " too is part of Pro.";
+            return "Free counts Instagram Reels. Counting " + (name == null ? "more" : name) + " is part of Pro.";
         }
-        if (FROM_HISTORY.equals(f)) return "Free shows your last 7 days. Pro shows 30, so you can see the month for what it was.";
+        if (FROM_HISTORY.equals(f)) return "Free shows your last 7 days. Pro shows every day since you started. Nothing is ever deleted.";
+        if (FROM_LIMIT.equals(f)) return "With Pro, the feeds close when you reach your daily limit, and stay closed until midnight.";
         if (FROM_EXPORT.equals(f)) return "Exporting your check-ins is part of Pro.";
         int guess = ScrollCount.guessReels(this);
         if (guess > 0) return "You said about " + Story.num(guess) + " a day. Pro counts every one, in every app, so nothing slips past.";
-        return "Free counts one app. Pro counts every app you scroll, so nothing slips past.";
+        return "Free counts Instagram Reels. Pro counts everything you scroll, in all five apps, so nothing slips past.";
     }
 
     private View perk(String title, String desc) {
@@ -217,6 +220,13 @@ public class PaywallActivity extends Activity implements Store.Listener {
             fine.setText(loaded || !store.available() ? unavailable() : "");
             return;
         }
+        String day = cheapestPerDay();
+        if (day != null) {
+            TextView d = Ui.text(this, "Pro is about " + day + " a day.", 13, Ui.SUB, Ui.MEDIUM);
+            d.setGravity(Gravity.CENTER);
+            d.setPadding(0, 0, 0, Ui.dp(this, 10));
+            planBox.addView(d, Ui.lp(-1, -2));
+        }
         for (int i = 0; i < plans.size(); i++) {
             if (i > 0) planBox.addView(Ui.space(this, 10));
             planBox.addView(planCard(plans.get(i)), Ui.lp(-1, -2));
@@ -227,12 +237,25 @@ public class PaywallActivity extends Activity implements Store.Listener {
         fine.setText(fineText(chosen, System.currentTimeMillis()));
     }
 
+    /** The lowest per-day figure across the plans, or null. Small print only: the billed price stays the headline. */
+    private String cheapestPerDay() {
+        Store.Plan best = null;
+        double low = Double.MAX_VALUE;
+        for (Store.Plan p : plans) {
+            int d = Store.Plan.days(p.period);
+            if (d <= 0 || p.micros <= 0 || p.perDay() == null) continue;
+            double v = (double) p.micros / d;
+            if (v < low) { low = v; best = p; }
+        }
+        return best == null ? null : best.perDay();
+    }
+
     private String unavailable() {
         return store.available() ? "Prices couldn't load from Google Play. Check your connection and open this again."
                 : "This copy of the app can't sell Pro. Get " + Ui.APP_NAME + " from Google Play to buy it.";
     }
 
-    /** One plan: the full price is the headline; a yearly plan's monthly figure stays small. */
+    /** One plan: the full price is the headline; the per-day figure ("₹1 a day") stays small under it. */
     private View planCard(final Store.Plan p) {
         boolean on = p == chosen;
         LinearLayout card = Ui.hbox(this);
@@ -252,7 +275,8 @@ public class PaywallActivity extends Activity implements Store.Listener {
             head.addView(tag, tl);
         }
         texts.addView(head);
-        String small = p.perMonth() != null ? "Works out to " + p.perMonth() + " a month" : "Renews every " + p.unit();
+        String small = p.perDay() != null ? "Works out to " + p.perDay() + " a day"
+                : p.perMonth() != null ? "Works out to " + p.perMonth() + " a month" : "Renews every " + p.unit();
         TextView s = Ui.text(this, small, 13, Ui.MUTED, Ui.REGULAR);
         s.setPadding(0, Ui.dp(this, 2), 0, 0);
         texts.addView(s);
@@ -317,7 +341,7 @@ public class PaywallActivity extends Activity implements Store.Listener {
         col.setGravity(Gravity.CENTER);
         col.setPadding(Ui.dp(this, 32), 0, Ui.dp(this, 32), 0);
         col.addView(Ui.title(this, "Pro is *on.*", 48, Ui.INK));
-        TextView t = Ui.text(this, "All five apps are counted from now on.", 16, Ui.SUB, Ui.REGULAR);
+        TextView t = Ui.text(this, "Everything is counted from now on.", 16, Ui.SUB, Ui.REGULAR);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, Ui.dp(this, 10), 0, 0);
         col.addView(t);
@@ -336,7 +360,7 @@ public class PaywallActivity extends Activity implements Store.Listener {
         col.addView(Ui.label(this, Ui.APP_NAME + " Pro", Ui.SCROLL));
         col.addView(Ui.space(this, 8));
         col.addView(Ui.title(this, "You have *Pro.*", 44, Ui.INK));
-        TextView t = Ui.text(this, "All five apps are counted, with 30 days of history and export. Change or cancel your plan in Google Play.", 16, Ui.SUB, Ui.REGULAR);
+        TextView t = Ui.text(this, "Everything in all five apps is counted, with all your history, the hard lock and export. Change or cancel your plan in Google Play.", 16, Ui.SUB, Ui.REGULAR);
         t.setLineSpacing(0, 1.15f);
         t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 24));
         col.addView(t);

@@ -55,7 +55,8 @@ public class MainActivity extends Activity {
     private long shownNext = Long.MIN_VALUE;
     private boolean shownPaused;
     private final List<TextView> navLabels = new ArrayList<>();
-    private boolean monthView;
+    /** History range: 0 = last 7 days, 1 = last 30 days, 2 = everything since the first check-in (Pro). */
+    private int historyView;
     private boolean timeHistory;
     private long openDay = -1;
     private Runnable typer;
@@ -1216,30 +1217,33 @@ public class MainActivity extends Activity {
         long now = System.currentTimeMillis();
         long sod = Fmt.startOfDay(now);
         Db db = Db.get(this);
-        final int days = monthView ? 30 : 7;
+        final boolean allTime = historyView == 2;
+        final int days = historyDays(db, sod);
 
         LinearLayout range0 = Ui.hbox(this);
-        range0.addView(label(monthView ? "Last 30 days" : "Last 7 days"), Ui.weight(1));
-        TextView toggle = Ui.linkButton(this, monthView ? "Show 7 days" : "Show 30 days", Ui.INK);
+        range0.addView(label(allTime ? "All time" : historyView == 1 ? "Last 30 days" : "Last 7 days"), Ui.weight(1));
+        TextView toggle = Ui.linkButton(this, historyView == 0 ? "Show 30 days" : historyView == 1 ? "Show all time" : "Show 7 days", Ui.INK);
         toggle.setTextSize(14);
         toggle.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (!monthView && !Pro.active(MainActivity.this)) { PaywallActivity.open(MainActivity.this, PaywallActivity.FROM_HISTORY); return; }
-                monthView = !monthView;
+                if (historyView == 0 && !Pro.active(MainActivity.this)) { PaywallActivity.open(MainActivity.this, PaywallActivity.FROM_HISTORY); return; }
+                historyView = (historyView + 1) % 3;
                 render();
             }
         });
         range0.addView(toggle);
         col.addView(range0, Ui.lp(-1, -2));
         gap(col, 8);
-        List<Db.Entry> range = db.range(Fmt.addDays(sod, -(days - 1)), Fmt.addDays(sod, 1));
+        long from = Fmt.startOfDay(Fmt.addDays(sod, -(days - 1)));
+        List<Db.Entry> range = db.range(from, Fmt.addDays(sod, 1));
         Stats.Day all = Stats.day(range);
         LinearLayout nums = Ui.hbox(this);
         nums.setGravity(Gravity.BOTTOM);
         LinearLayout left = Ui.vbox(this);
         TextView avg = Ui.figure(this, all.rated == 0 ? "–" : String.format(Locale.US, "%.1f", all.avg()), Ui.screenWidthDp(this) < 360 ? 72 : 88, Ui.INK);
         left.addView(avg);
-        left.addView(Ui.text(this, monthView ? "average, last 30 days" : "average this week", 15, Ui.SUB, Ui.REGULAR));
+        left.addView(Ui.text(this, allTime ? "average, all " + days + (days == 1 ? " day" : " days")
+                : historyView == 1 ? "average, last 30 days" : "average this week", 15, Ui.SUB, Ui.REGULAR));
         nums.addView(left, Ui.weight(1));
         LinearLayout right = Ui.vbox(this);
         right.setGravity(Gravity.END);
@@ -1253,23 +1257,38 @@ public class MainActivity extends Activity {
         col.addView(nums, Ui.lp(-1, -2));
         gap(col, 24);
 
-        float[] values = new float[days];
-        String[] labels = new String[days];
-        SimpleDateFormat letter = new SimpleDateFormat("EEE", Locale.getDefault());
-        SimpleDateFormat dayNum = new SimpleDateFormat("d", Locale.getDefault());
+        // One query for the whole range, sorted into days here.
+        java.util.HashMap<Long, List<Db.Entry>> byDay = new java.util.HashMap<>();
+        for (Db.Entry e : range) {
+            Long k = Fmt.startOfDay(e.slot);
+            List<Db.Entry> l = byDay.get(k);
+            if (l == null) { l = new ArrayList<>(); byDay.put(k, l); }
+            l.add(e);
+        }
         List<Long> dayStarts = new ArrayList<>();
         List<Stats.Day> dayStats = new ArrayList<>();
         for (int i = 0; i < days; i++) {
             long ds = Fmt.startOfDay(Fmt.addDays(sod, i - (days - 1)));
-            Stats.Day dd = Stats.day(db.range(ds, Fmt.addDays(ds, 1)));
-            values[i] = dd.rated == 0 ? (dd.done > 0 ? 0.4f : -1) : dd.avg();
-            labels[i] = monthView ? ((days - 1 - i) % 7 == 0 ? dayNum.format(new Date(ds)) : "") : letter.format(new Date(ds));
+            List<Db.Entry> l = byDay.get(ds);
             dayStarts.add(ds);
-            dayStats.add(dd);
+            dayStats.add(Stats.day(l == null ? new ArrayList<Db.Entry>() : l));
+        }
+        // The chart shows at most the last 30 days, so the bars stay readable; the list below goes back to the start.
+        int bars = Math.min(days, 30);
+        float[] values = new float[bars];
+        String[] labels = new String[bars];
+        SimpleDateFormat letter = new SimpleDateFormat("EEE", Locale.getDefault());
+        SimpleDateFormat dayNum = new SimpleDateFormat("d", Locale.getDefault());
+        for (int b = 0; b < bars; b++) {
+            int i = days - bars + b;
+            long ds = dayStarts.get(i);
+            Stats.Day dd = dayStats.get(i);
+            values[b] = dd.rated == 0 ? (dd.done > 0 ? 0.4f : -1) : dd.avg();
+            labels[b] = bars > 7 ? ((bars - 1 - b) % 7 == 0 ? dayNum.format(new Date(ds)) : "") : letter.format(new Date(ds));
         }
         BarChartView chart = new BarChartView(this);
         chart.setContentDescription("Average rating per day");
-        chart.setData(values, labels, days - 1);
+        chart.setData(values, labels, bars - 1);
         col.addView(chart, Ui.lp(-1, -2));
         gap(col, 12);
 
@@ -1292,6 +1311,18 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { shareCsv(); }
         });
         col.addView(export);
+    }
+
+    /** How many days the history shows: 7, 30, or every day since the first check-in. Nothing is ever deleted. */
+    private int historyDays(Db db, long sod) {
+        if (historyView == 1) return 30;
+        if (historyView != 2) return 7;
+        long first = db.firstSlot();
+        if (first <= 0 || first >= sod) return 1;
+        long start = Fmt.startOfDay(first);
+        int n = 1;
+        while (n < 3660 && Fmt.startOfDay(Fmt.addDays(sod, -(n - 1))) > start) n++;
+        return n;
     }
 
     private TextView segButton(String label, boolean sel, final Runnable pick) {
@@ -1345,8 +1376,8 @@ public class MainActivity extends Activity {
         row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
         LinearLayout texts = Ui.vbox(this);
         texts.addView(Ui.text(this, pro ? "Pro is on" : "Free", 16, Ui.INK, Ui.REGULAR));
-        texts.addView(Ui.text(this, pro ? "All five apps, 30 days of history, export"
-                : "Counting " + Story.appName(Pro.freeApp(this)) + ", 7 days of history", 13, Ui.MUTED, Ui.REGULAR));
+        texts.addView(Ui.text(this, pro ? "Everything in all five apps, all your history, hard lock, export"
+                : "Counting Instagram Reels, 7 days of history", 13, Ui.MUTED, Ui.REGULAR));
         row.addView(texts, Ui.weight(1));
         g.addView(row);
         g.addView(Ui.divider(this, Ui.LINE_SOFT));

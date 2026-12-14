@@ -221,9 +221,10 @@ public final class ScrollCount {
     public static int reels(Context c, long dayMs) { return count(c, REEL, dayMs); }
     public static int shorts(Context c, long dayMs) { return count(c, SHORT, dayMs); }
 
+    /** What the plan counts in that app that day (Free: only Instagram Reels). */
     public static int appTotal(Context c, App a, long dayMs) {
         int n = 0;
-        for (int k : a.kinds) n += count(c, k, dayMs);
+        for (int k : a.kinds) if (Pro.countsKind(c, k)) n += count(c, k, dayMs);
         return n;
     }
 
@@ -261,7 +262,7 @@ public final class ScrollCount {
     public static boolean appOn(Context c, String pkg) { return sp(c).getBoolean("app_" + pkg, true); }
     public static void setAppOn(Context c, String pkg, boolean v) { sp(c).edit().putBoolean("app_" + pkg, v).apply(); }
 
-    /** Switched on and part of their plan (Free counts one app, Pro all five). */
+    /** Switched on and part of their plan (Free counts Instagram's Reels, Pro all five apps). */
     public static boolean counted(Context c, String pkg) { return appOn(c, pkg) && Pro.counts(c, pkg); }
 
     /** Names of the apps switched on, e.g. "Instagram, YouTube and Pinterest". */
@@ -286,7 +287,7 @@ public final class ScrollCount {
     /** At or past today's limit, so the feeds are locked. */
     public static boolean locked(Context c, long now) {
         int l = limit(c);
-        return l > 0 && total(c, now) >= l;
+        return l > 0 && Pro.active(c) && total(c, now) >= l;
     }
 
     /**
@@ -354,12 +355,15 @@ public final class ScrollCount {
     static String shortsText(int n) { return text(SHORT, n); }
 
     /** "23 reels, 18 posts and 4 stories" for one app, leaving out zeros ("Nothing yet" when all are 0). */
+    /** A day's count of one kind if their plan counts it, otherwise 0 (kept, just not shown). */
+    static int shown(Context c, int kind, long dayMs) { return Pro.countsKind(c, kind) ? count(c, kind, dayMs) : 0; }
+
     static String breakdown(Context c, App a, long dayMs) {
         StringBuilder sb = new StringBuilder();
         int parts = 0, nonZero = 0;
-        for (int k : a.kinds) if (count(c, k, dayMs) > 0) nonZero++;
+        for (int k : a.kinds) if (shown(c, k, dayMs) > 0) nonZero++;
         for (int k : a.kinds) {
-            int n = count(c, k, dayMs);
+            int n = shown(c, k, dayMs);
             if (n == 0) continue;
             parts++;
             if (parts > 1) sb.append(parts == nonZero ? " and " : ", ");

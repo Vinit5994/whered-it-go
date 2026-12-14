@@ -144,6 +144,12 @@ public final class Db extends SQLiteOpenHelper {
         return query("slot>=? AND slot<?", new String[]{String.valueOf(from), String.valueOf(to)}, "slot DESC");
     }
 
+    /** When the oldest check-in rang, or 0 with none. History is kept for good, so this is day one. */
+    public long firstSlot() {
+        List<Entry> l = query(null, null, "slot ASC LIMIT 1");
+        return l.isEmpty() ? 0 : l.get(0).slot;
+    }
+
     public List<Entry> all() { return query(null, null, "slot DESC"); }
 
     private List<Entry> query(String where, String[] args, String order) {

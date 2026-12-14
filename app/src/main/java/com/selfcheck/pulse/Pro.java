@@ -6,8 +6,9 @@ import android.content.SharedPreferences;
 import java.util.List;
 
 /**
- * Free with Pro. Free counts one app (the one they scroll most, unless they pick another) and shows
- * 7 days of history; Pro counts all five apps, shows 30 days and exports. Time check-ins are free.
+ * Free with Pro. Free counts Instagram Reels and shows the last 7 days. Pro counts everything in all
+ * five apps (posts, stories, Shorts, Snapchat, Pinterest, X), adds the hard lock, every day of history
+ * and export. Time check-ins are free. Nothing is ever deleted: Free keeps all of it, it just shows less.
  */
 final class Pro {
     private Pro() {}
@@ -26,17 +27,15 @@ final class Pro {
     static boolean active(Context c) { return sp(c).getBoolean("active", false); }
     static void setActive(Context c, boolean v) { sp(c).edit().putBoolean("active", v).apply(); }
 
-    /** The one app Free counts. */
-    static String freeApp(Context c) {
-        String pkg = sp(c).getString("free_app", null);
-        if (pkg != null && ScrollCount.app(pkg) != null) return pkg;
-        String top = Story.topApp(c);
-        return ScrollCount.app(top) != null ? top : ScrollCount.INSTAGRAM;
-    }
-    static void setFreeApp(Context c, String pkg) { sp(c).edit().putString("free_app", pkg).apply(); }
+    /** The one app Free counts in, and only its Reels. */
+    static final String FREE_APP = ScrollCount.INSTAGRAM;
+    static final int FREE_KIND = ScrollCount.REEL;
 
-    /** Whether this app's scrolling is counted on their plan. */
-    static boolean counts(Context c, String pkg) { return active(c) || pkg.equals(freeApp(c)); }
+    /** Whether anything in this app is counted on their plan. */
+    static boolean counts(Context c, String pkg) { return active(c) || FREE_APP.equals(pkg); }
+
+    /** Whether this kind of item (reels, posts, Shorts...) is counted on their plan. */
+    static boolean countsKind(Context c, int kind) { return active(c) || kind == FREE_KIND; }
 
     /** The offer shows once, at the end of the story; after that only when they tap something locked. */
     static boolean offerSeen(Context c) { return sp(c).getBoolean("offer_seen", false); }

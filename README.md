@@ -54,10 +54,12 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 - No account. Everything stays on the phone.
 
 ### Free and Pro
-- Free: Time check-ins, and Scroll counts one app (the one picked as "takes most of my time", or another they swap to), with 7 days of history.
-- Pro: all five apps, 30 days of history and CSV export. A Google Play subscription "pro" with base plans "yearly" and "monthly"; a free-trial offer on a base plan shows as a trial. The offer opens once after the pledge, then only from locked spots.
+- Free: Time check-ins, and Scroll counts Instagram Reels only, with the last 7 days of history in view.
+- Pro: everything in all five apps (posts, stories, Shorts, Snapchat, Pinterest, X), the hard lock at a daily limit, all history (7 days, 30 days or every day since the first check-in) and CSV export.
+- History is never deleted on Free or Pro; Free only shows the last 7 days.
+- Pricing is pitched as about ₹1 a day: ₹30 a month and ₹365 a year (set in Play Console). The paywall shows the billed price as the headline and the per-day figure small, worked out from Play's price. A Google Play subscription "pro" with base plans "yearly" and "monthly"; a free-trial offer on a base plan shows as a trial. The offer opens once after the pledge, then only from locked spots.
 - Billing code is in `app/src/billing` (Google Play Billing Library 9.2.1) and only goes into the Gradle build. `build.sh` makes a test build without it, where the offer says Pro isn't available.
-- Before release: in Play Console, create the subscription "pro" with base plans "yearly" and "monthly" (and a 7-day free-trial offer), then test with license testers on a testing track.
+- Before release: in Play Console, create the subscription "pro" with base plans "yearly" (₹365) and "monthly" (₹30) and a 7-day free-trial offer, then test with license testers on a testing track.
 
 ## Look
 

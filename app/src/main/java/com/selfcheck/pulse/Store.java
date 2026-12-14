@@ -64,6 +64,23 @@ interface Store {
             }
         }
 
+        /** The price spread over each day: "₹1" for ₹365 a year or ₹30 a month. Null when it can't be worked out. */
+        String perDay() {
+            int d = days(period);
+            if (micros <= 0 || currency == null || d <= 0) return null;
+            try {
+                double v = micros / 1_000_000.0 / d;
+                NumberFormat f = NumberFormat.getCurrencyInstance(Locale.getDefault());
+                f.setCurrency(Currency.getInstance(currency));
+                boolean whole = Math.abs(v - Math.round(v)) < 0.005;
+                f.setMinimumFractionDigits(whole ? 0 : 2);
+                f.setMaximumFractionDigits(whole ? 0 : 2);
+                return f.format(whole ? Math.round(v) : v);
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+
         static int months(String period) {
             if (period == null) return 1;
             if (period.endsWith("Y")) return 12 * num(period);

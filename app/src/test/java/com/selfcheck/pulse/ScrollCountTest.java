@@ -335,28 +335,36 @@ public class ScrollCountTest {
         assertTrue(all.contains("Open settings"));
     }
 
-    @Test public void freeCountsTheOneAppTheyScrollMost() {
+    @Test public void freeCountsOnlyInstagramReels() {
         Pro.setActive(app, false);
-        Story.setTopApp(app, ScrollCount.YOUTUBE);
-        assertEquals(ScrollCount.YOUTUBE, Pro.freeApp(app));
+        assertTrue(Pro.countsKind(app, ScrollCount.REEL));
+        assertFalse(Pro.countsKind(app, ScrollCount.POST));
+        assertFalse(Pro.countsKind(app, ScrollCount.SHORT));
         ScrollWatch w = Robolectric.setupService(ScrollWatch.class);
         w.handle(YT, AccessibilityEvent.TYPE_VIEW_SCROLLED, SHORTS, 4, T);
         w.handle(YT, AccessibilityEvent.TYPE_VIEW_SCROLLED, SHORTS, 5, T + 1000);
         w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 1, T + 60_000);
         w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 2, T + 61_000);
-        assertEquals(1, ScrollCount.shorts(app, T));
-        assertEquals("Instagram isn't counted on Free", 0, ScrollCount.reels(app, T));
-        assertEquals("YouTube", ScrollCount.appsOnText(app));
-        // Pro counts every app
+        assertEquals("YouTube isn't counted on Free", 0, ScrollCount.shorts(app, T));
+        assertEquals(1, ScrollCount.reels(app, T));
+        // Pro counts everything
         Pro.setActive(app, true);
-        w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 3, T + 62_000);
-        w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 4, T + 63_000);
-        w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 5, T + 64_000);
-        assertTrue(ScrollCount.reels(app, T) > 0);
+        w.handle(YT, AccessibilityEvent.TYPE_VIEW_SCROLLED, SHORTS, 6, T + 120_000);
+        w.handle(YT, AccessibilityEvent.TYPE_VIEW_SCROLLED, SHORTS, 7, T + 121_000);
+        assertTrue(ScrollCount.shorts(app, T) > 0);
         assertEquals("Instagram, YouTube, Snapchat, Pinterest and X", ScrollCount.appsOnText(app));
     }
 
-    @Test public void freeScrollTabOffersTheOtherApps() {
+    @Test public void freeHasNoHardLock() {
+        Pro.setActive(app, false);
+        ScrollCount.setLimit(app, 25);
+        for (int i = 0; i < 40; i++) ScrollCount.add(app, ScrollCount.REEL, T);
+        assertFalse(ScrollCount.locked(app, T));
+        Pro.setActive(app, true);
+        assertTrue(ScrollCount.locked(app, T));
+    }
+
+    @Test public void freeScrollTabOffersPro() {
         Pro.setActive(app, false);
         new Prefs(app).setSetupDone(true);
         Settings.Secure.putString(app.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
@@ -364,20 +372,29 @@ public class ScrollCountTest {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         click(root(a), "Scroll");
         List<String> t = texts(root(a));
-        assertTrue(t.toString(), t.contains("Count YouTube, Snapchat, Pinterest and X too"));
-        assertTrue(t.contains("Free counts one app. Pro counts all five."));
+        assertTrue(t.toString(), t.contains("Count posts, stories, Shorts and more"));
+        assertTrue(t.contains("Free counts Instagram Reels. Pro counts everything in all five apps."));
         click(root(a), "Settings");
         t = texts(root(a));
-        assertTrue(t.toString(), t.contains("Counting Instagram, 7 days of history"));
+        assertTrue(t.toString(), t.contains("Counting Instagram Reels, 7 days of history"));
         assertTrue(t.contains("See Pro"));
+    }
+
+    @Test public void perDayPriceIsWorkedOutFromThePlan() {
+        Store.Plan year = new Store.Plan("yearly", "₹365.00", 365_000_000L, "INR", "P1Y", 7, "t", null);
+        Store.Plan month = new Store.Plan("monthly", "₹30.00", 30_000_000L, "INR", "P1M", 0, "t", null);
+        assertTrue(year.perDay(), year.perDay().contains("1") && !year.perDay().contains("."));
+        assertTrue(month.perDay(), month.perDay().contains("1") && !month.perDay().contains("."));
+        Store.Plan odd = new Store.Plan("yearly", "₹499.00", 499_000_000L, "INR", "P1Y", 0, "t", null);
+        assertTrue(odd.perDay(), odd.perDay().contains("1.37"));
     }
 
     @Test public void paywallShowsPlayPricesAndTerms() {
         final List<Store.Plan> bought = new ArrayList<>();
         final Store.Listener[] l = new Store.Listener[1];
         final List<Store.Plan> plans = Arrays.asList(
-                new Store.Plan(Pro.YEARLY, "₹999.00", 999_000_000L, "INR", "P1Y", 7, "y", null),
-                new Store.Plan(Pro.MONTHLY, "₹149.00", 149_000_000L, "INR", "P1M", 0, "m", null));
+                new Store.Plan(Pro.YEARLY, "₹365.00", 365_000_000L, "INR", "P1Y", 7, "y", null),
+                new Store.Plan(Pro.MONTHLY, "₹30.00", 30_000_000L, "INR", "P1M", 0, "m", null));
         Pro.setActive(app, false);
         Pro.testStore = new Store() {
             @Override public boolean available() { return true; }
@@ -390,27 +407,30 @@ public class ScrollCountTest {
             Activity a = Robolectric.buildActivity(PaywallActivity.class,
                     PaywallActivity.intent(app, PaywallActivity.FROM_APP + ScrollCount.SNAPCHAT)).setup().get();
             List<String> t = texts(root(a));
-            assertTrue(t.toString(), t.contains("Free counts one app. Counting Snapchat too is part of Pro."));
-            assertTrue(t.contains("₹999.00"));
+            assertTrue(t.toString(), t.contains("Free counts Instagram Reels. Counting Snapchat is part of Pro."));
+            assertTrue(t.contains("₹365.00"));
+            // ₹1 a day stays small; the billed price is the headline
+            assertTrue(t.toString(), t.contains("Pro is about ₹1 a day."));
+            assertTrue(t.contains("Works out to ₹1 a day"));
             assertTrue("yearly is picked first", t.contains("Start my 7-day free trial"));
             String fine = null;
-            for (String s : t) if (s.startsWith("Free for 7 days, then ₹999.00 a year from ")) fine = s;
+            for (String s : t) if (s.startsWith("Free for 7 days, then ₹365.00 a year from ")) fine = s;
             assertNotNull(t.toString(), fine);
             assertTrue(fine.contains("Renews automatically until you cancel"));
             assertTrue(fine.contains("Payments and subscriptions"));
             assertNotNull("a close button", described(root(a), "Close"));
             // The monthly plan has no trial and says what is charged today
-            described(root(a), "Monthly, ₹149.00 a month").performClick();
+            described(root(a), "Monthly, ₹30.00 a month").performClick();
             t = texts(root(a));
-            assertTrue(t.toString(), t.contains("Get Pro for ₹149.00 a month"));
-            assertTrue(t.contains("₹149.00 a month, charged today. Renews automatically until you cancel. Cancel any time in Google Play, under Payments and subscriptions."));
-            find(root(a), "Get Pro for ₹149.00 a month").performClick();
+            assertTrue(t.toString(), t.contains("Get Pro for ₹30.00 a month"));
+            assertTrue(t.contains("₹30.00 a month, charged today. Renews automatically until you cancel. Cancel any time in Google Play, under Payments and subscriptions."));
+            find(root(a), "Get Pro for ₹30.00 a month").performClick();
             assertEquals(1, bought.size());
             assertEquals(Pro.MONTHLY, bought.get(0).basePlan);
             // Google Play reports the purchase: Pro turns on
             l[0].onPro(true);
             assertTrue(Pro.active(app));
-            assertTrue(texts(root(a)).contains("All five apps are counted from now on."));
+            assertTrue(texts(root(a)).contains("Everything is counted from now on."));
         } finally {
             Pro.testStore = null;
         }

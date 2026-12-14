@@ -71,6 +71,7 @@ public class ScrollWatch extends AccessibilityService {
             t.reset();
         } else if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             int kind = ScrollCount.kind(pkg, ids);
+            if (!Pro.countsKind(this, kind)) kind = ScrollCount.NONE; // Free counts Reels only
             if (kind != ScrollCount.NONE && ScrollCount.locked(this, now)) {
                 lockOut(pkg, now);
                 return;
@@ -232,7 +233,7 @@ public class ScrollWatch extends AccessibilityService {
         for (ScrollCount.App a : ScrollCount.APPS) {
             if (!ScrollCount.counted(c, a.pkg)) continue;
             for (int k : a.kinds) {
-                int n = ScrollCount.count(c, k, now);
+                int n = ScrollCount.shown(c, k, now);
                 if (n > 0) all.add(new int[]{k, n});
             }
         }
