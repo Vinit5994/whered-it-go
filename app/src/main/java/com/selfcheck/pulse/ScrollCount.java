@@ -116,25 +116,38 @@ public final class ScrollCount {
         static final long BURST_GAP_MS = 650;      // a new swipe starts after this much quiet
         static final long FRESH_AFTER_MS = 10 * 60_000L;
         static final int MAX_PER_EVENT = 12;       // a jump bigger than this is a reload, not scrolling
+        /** No scroll distance in the event (older Android, or the app didn't say). */
+        static final int NO_DELTA = Integer.MIN_VALUE;
+        /** One feed post (photo, buttons and caption) fills about this much of the feed's height. */
+        static final float POST_SHARE = 0.8f;
+        static final int DEFAULT_VIEWPORT = 1800;
 
         private int lastKind = NONE;
         private int maxIndex = -1;
         private long lastEventAt = 0;
+        // Feed posts: how far down the feed has gone, the furthest point reached, and the part of a post not yet counted.
+        private float pos, maxPos, part;
 
         /** A different screen was opened: start over without counting. */
-        void reset() { lastKind = NONE; maxIndex = -1; lastEventAt = 0; }
+        void reset() { lastKind = NONE; maxIndex = -1; lastEventAt = 0; pos = 0; maxPos = 0; part = 0; }
+
+        int onScroll(int kind, int index, long now) { return onScroll(kind, index, -1, NO_DELTA, 0, now); }
 
         /**
          * @param kind what is scrolling
          * @param index position of the first item on screen, or -1 if the app doesn't say
+         * @param rows how many list rows are on screen, or -1 if the app doesn't say
+         * @param deltaY pixels the list moved down since the last event (negative is up), or NO_DELTA
+         * @param viewport the list's height in pixels, or 0 if unknown
          * @return how many new items this scroll reached (0 when none)
          */
-        int onScroll(int kind, int index, long now) {
+        int onScroll(int kind, int index, int rows, int deltaY, int viewport, long now) {
             if (kind == NONE) return 0;
             boolean fresh = kind != lastKind || now - lastEventAt > FRESH_AFTER_MS;
             long gap = now - lastEventAt;
             lastEventAt = now;
             lastKind = kind;
+            if (kind == POST) return feedPosts(fresh, gap, index, rows, deltaY, viewport);
             if (index >= 0) {
                 if (fresh || maxIndex < 0) { maxIndex = index; return 0; }
                 if (index <= maxIndex) return 0; // scrolling back to one already seen
@@ -146,6 +159,36 @@ public final class ScrollCount {
             // No position given: count the start of each swipe.
             maxIndex = -1;
             return fresh || gap > BURST_GAP_MS ? 1 : 0;
+        }
+
+        /**
+         * The home feed is one long list where each post is several rows (name, photo, buttons, likes,
+         * caption), and a photo carousel scrolls sideways inside it. Counting rows made one flick add
+         * 10 to 20. So posts are counted by how far down the feed moved: about one post per 80% of
+         * the feed's height, and only past the furthest point already reached.
+         */
+        private int feedPosts(boolean fresh, long gap, int index, int rows, int deltaY, int viewport) {
+            float post = (viewport > 0 ? viewport : DEFAULT_VIEWPORT) * POST_SHARE;
+            if (fresh) { pos = 0; maxPos = 0; part = 0; maxIndex = -1; }
+            if (deltaY != NO_DELTA) {
+                if (Math.abs(deltaY) > post * 40) return 0; // a jump this big is a reload or a jump to the top
+                pos += deltaY;
+                if (pos <= maxPos) return 0;            // sideways in a carousel, or back over posts already seen
+                part += (pos - maxPos) / post;
+                maxPos = pos;
+            } else if (index >= 0 && rows > 0) {
+                if (maxIndex < 0) { maxIndex = index; return 0; }
+                if (index <= maxIndex) return 0;
+                // A screenful of rows is about 1 / POST_SHARE posts.
+                part += Math.min(index - maxIndex, rows * 6) / (float) rows / POST_SHARE;
+                maxIndex = index;
+            } else {
+                // Nothing to measure by: one per flick.
+                return fresh || gap > BURST_GAP_MS ? 1 : 0;
+            }
+            int n = (int) part;
+            part -= n;
+            return n;
         }
     }
 
@@ -221,6 +264,29 @@ public final class ScrollCount {
         }
         return on == 0 ? "No apps picked" : sb.toString();
     }
+
+    /** Hard lock: a daily limit on everything scrolled. At the limit the feeds close until midnight. 0 is off. */
+    static final int[] LIMITS = {0, 25, 50, 100, 150, 200, 300};
+    public static int limit(Context c) { return sp(c).getInt("daily_limit", 0); }
+    public static void setLimit(Context c, int v) { sp(c).edit().putInt("daily_limit", Math.max(0, v)).apply(); }
+
+    /** At or past today's limit, so the feeds are locked. */
+    public static boolean locked(Context c, long now) {
+        int l = limit(c);
+        return l > 0 && total(c, now) >= l;
+    }
+
+    /**
+     * While locked, the limit can come down but not go up or off until tomorrow. Otherwise the lock
+     * would be one tap away from gone.
+     */
+    public static boolean canSetLimit(Context c, int v, long now) {
+        if (!locked(c, now)) return true;
+        return v > 0 && v <= limit(c);
+    }
+
+    /** "Off" or "50 a day". */
+    static String limitText(int v) { return v <= 0 ? "Off" : v + " a day"; }
 
     /** Show the count when one of the apps opens. */
     public static boolean popupOn(Context c) { return sp(c).getBoolean("popup_on_open", true); }

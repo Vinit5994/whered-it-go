@@ -78,15 +78,104 @@ public class ScrollCountTest {
 
     @Test public void listsCountEveryItemPassedPagersOnePerSwipe() {
         ScrollCount.Tracker t = new ScrollCount.Tracker();
-        int post = ScrollCount.POST;
-        assertEquals(0, t.onScroll(post, 0, T));
-        assertEquals("passed 3 posts", 3, t.onScroll(post, 3, T + 500));
-        assertEquals(0, t.onScroll(post, 2, T + 900));
-        assertEquals(2, t.onScroll(post, 5, T + 1500));
-        assertEquals("a big jump is a reload, counted once", 1, t.onScroll(post, 60, T + 2000));
+        int pin = ScrollCount.PIN;
+        assertEquals(0, t.onScroll(pin, 0, T));
+        assertEquals("passed 3 pins", 3, t.onScroll(pin, 3, T + 500));
+        assertEquals(0, t.onScroll(pin, 2, T + 900));
+        assertEquals(2, t.onScroll(pin, 5, T + 1500));
+        assertEquals("a big jump is a reload, counted once", 1, t.onScroll(pin, 60, T + 2000));
         ScrollCount.Tracker r = new ScrollCount.Tracker();
         assertEquals(0, r.onScroll(ScrollCount.REEL, 4, T));
         assertEquals("a pager moves one video at a time", 1, r.onScroll(ScrollCount.REEL, 6, T + 800));
+    }
+
+    /** One flick down the home feed used to add 10 to 20, because each post is several list rows. */
+    @Test public void feedPostsCountByDistanceNotRows() {
+        int post = ScrollCount.POST, none = ScrollCount.Tracker.NO_DELTA;
+        // The feed is 2000 px tall, so a post is about 1600 px.
+        ScrollCount.Tracker t = new ScrollCount.Tracker();
+        int n = 0;
+        // One flick: 10 events, 600 px each, while the rows on screen jump by 18
+        for (int i = 0; i < 10; i++) n += t.onScroll(post, i * 2, 6, 600, 2000, T + i * 100L);
+        assertEquals("6000 px is about 3 posts, not 18 rows", 3, n);
+        assertEquals("a carousel swipe sideways is not a new post", 0, t.onScroll(post, 20, 6, 0, 2000, T + 2000));
+        assertEquals("scrolling back up", 0, t.onScroll(post, 10, 6, -3200, 2000, T + 3000));
+        assertEquals("down again over the same posts", 0, t.onScroll(post, 20, 6, 3200, 2000, T + 4000));
+        assertEquals("one more post past where it got to", 1, t.onScroll(post, 22, 6, 1000, 2000, T + 5000));
+        assertEquals("a jump to the top or a reload", 0, t.onScroll(post, 0, 6, -900_000, 2000, T + 6000));
+
+        // No distance in the event: rows on screen stand in for it
+        ScrollCount.Tracker r = new ScrollCount.Tracker();
+        assertEquals(0, r.onScroll(post, 0, 6, none, 0, T));
+        assertEquals("18 rows at 6 a screen is 3 screens, about 3 posts", 3, r.onScroll(post, 18, 6, none, 0, T + 400));
+
+        // Nothing to go by at all: one per flick
+        ScrollCount.Tracker f = new ScrollCount.Tracker();
+        assertEquals(1, f.onScroll(post, 5, T));
+        assertEquals(0, f.onScroll(post, 9, T + 100));
+        assertEquals(1, f.onScroll(post, 14, T + 2000));
+    }
+
+    @Test public void serviceCountsAFeedFlickAsAFewPosts() {
+        ScrollWatch w = Robolectric.setupService(ScrollWatch.class);
+        w.handle(IG, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, null, -1, T);
+        for (int i = 0; i < 10; i++)
+            w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, FEED, i * 2, 6, 600, 2000, T + 1000 + i * 100L);
+        assertEquals(3, ScrollCount.count(app, ScrollCount.POST, T));
+    }
+
+    @Test public void hardLockClosesTheFeedsAtTheLimit() {
+        ScrollCount.setPopupOn(app, false);
+        ScrollCount.setLimit(app, 5);
+        ScrollWatch w = Robolectric.setupService(ScrollWatch.class);
+        org.robolectric.shadows.ShadowApplication sa = shadowOf(app);
+        for (int i = 0; i <= 5; i++) w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, i, T + i * 1500L);
+        assertEquals(5, ScrollCount.reels(app, T));
+        assertTrue(ScrollCount.locked(app, T));
+        assertTrue("sent home", shadowOf(w).getGlobalActionsPerformed().contains(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME));
+        android.content.Intent lock = sa.getNextStartedActivity();
+        assertNotNull("lock screen shown", lock);
+        assertEquals(LockActivity.class.getName(), lock.getComponent().getClassName());
+        assertEquals(IG, lock.getStringExtra(LockActivity.EXTRA_APP));
+
+        // More reels aren't counted, and each one sends them home again
+        for (int i = 6; i <= 8; i++) w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, i, T + 20_000 + i * 2000L);
+        assertEquals(5, ScrollCount.reels(app, T));
+        assertNotNull(sa.getNextStartedActivity());
+        // Chats still work: no lock for a screen that isn't a feed
+        while (sa.getNextStartedActivity() != null) {}
+        w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, Arrays.asList("com.instagram.android:id/direct_thread_list"), 3, T + 60_000);
+        assertNull(sa.getNextStartedActivity());
+        // Tomorrow it's open again
+        long tomorrow = T + 24 * 3600_000L;
+        assertFalse(ScrollCount.locked(app, tomorrow));
+    }
+
+    @Test public void lockedLimitCanOnlyComeDownUntilTomorrow() {
+        assertTrue(ScrollCount.canSetLimit(app, 0, T));
+        ScrollCount.setLimit(app, 50);
+        assertTrue("not locked yet, anything goes", ScrollCount.canSetLimit(app, 100, T));
+        ScrollCount.add(app, ScrollCount.REEL, 50, T);
+        assertTrue(ScrollCount.locked(app, T));
+        assertFalse("can't turn it off while locked", ScrollCount.canSetLimit(app, 0, T));
+        assertFalse("can't raise it while locked", ScrollCount.canSetLimit(app, 100, T));
+        assertTrue("can lower it", ScrollCount.canSetLimit(app, 25, T));
+        assertTrue("tomorrow anything goes", ScrollCount.canSetLimit(app, 0, T + 24 * 3600_000L));
+        assertEquals("Off", ScrollCount.limitText(0));
+        assertEquals("50 a day", ScrollCount.limitText(50));
+    }
+
+    @Test public void lockScreenSaysWhyAndForHowLong() {
+        long now = System.currentTimeMillis();
+        ScrollCount.setLimit(app, 30);
+        ScrollCount.add(app, ScrollCount.REEL, 22, now);
+        ScrollCount.add(app, ScrollCount.POST, 8, now);
+        Activity a = Robolectric.buildActivity(LockActivity.class, LockActivity.intent(app, IG)).setup().get();
+        String all = String.join(" | ", texts(root(a)));
+        assertTrue(all, all.contains("That's 30 for today."));
+        assertTrue(all, all.contains("Instagram's feeds are locked until midnight"));
+        assertTrue(all, all.contains("22 reels, 8 posts"));
+        assertTrue(all, all.contains("Close"));
     }
 
     @Test public void countsEachNewVideoOnceWhenThePositionIsKnown() {

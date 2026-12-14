@@ -70,6 +70,12 @@ public final class ScrollUi {
         }
         hero.addView(vsv, new LinearLayout.LayoutParams(-2, -2));
         hero.setContentDescription("Scrolled today: " + today + ". " + vs);
+        final Runnable redraw = new Runnable() {
+            @Override public void run() { a.recreate(); }
+        };
+        hero.addView(limitLine(a, today, a instanceof MainActivity ? new Runnable() {
+            @Override public void run() { ((MainActivity) a).refresh(); }
+        } : redraw), new LinearLayout.LayoutParams(-2, -2));
         col.addView(hero, Ui.lp(-1, -2));
         anim.add(hero);
         col.addView(Ui.space(a, 24));
@@ -346,6 +352,90 @@ public final class ScrollUi {
                 }, Ui.SCROLL);
     }
 
+    /** Settings row for the hard lock: "Daily limit · Off" or "50 a day". */
+    static View limitRow(final Activity a, final Runnable after) {
+        long now = System.currentTimeMillis();
+        int limit = ScrollCount.limit(a);
+        LinearLayout row = Ui.hbox(a);
+        row.setMinimumHeight(Ui.dp(a, 64));
+        row.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
+        LinearLayout texts = Ui.vbox(a);
+        texts.addView(Ui.text(a, "Daily limit", 16, Ui.INK, Ui.REGULAR));
+        String desc = limit <= 0 ? "Hard lock: feeds close when you hit it"
+                : ScrollCount.locked(a, now) ? "Reached. Feeds are locked until midnight"
+                : "Feeds close at " + limit + " until midnight";
+        TextView d = Ui.text(a, desc, 13, Ui.MUTED, Ui.REGULAR);
+        d.setPadding(0, Ui.dp(a, 2), Ui.dp(a, 10), 0);
+        texts.addView(d);
+        row.addView(texts, Ui.weight(1));
+        row.addView(Ui.text(a, ScrollCount.limitText(limit), 15, limit > 0 ? Ui.SCROLL : Ui.SUB, Ui.MEDIUM));
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setContentDescription("Daily limit, " + ScrollCount.limitText(limit) + ". " + desc);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { limitSheet(a, after); }
+        });
+        return row;
+    }
+
+    /** "18 left before the lock" or "Locked until midnight" under today's total, or a quiet offer to set a limit. */
+    static TextView limitLine(final Activity a, int today, final Runnable after) {
+        int limit = ScrollCount.limit(a);
+        String text;
+        int color;
+        if (limit <= 0) { text = "Set a daily limit"; color = Ui.SCROLL; }
+        else if (today >= limit) { text = "Locked until midnight · limit " + limit; color = Ui.RED; }
+        else { text = (limit - today) + " left before the lock at " + limit; color = Ui.SUB; }
+        TextView t = Ui.linkButton(a, text, color);
+        t.setTextSize(13);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { limitSheet(a, after); }
+        });
+        return t;
+    }
+
+    /** Pick the daily limit. While locked, only a lower limit can be picked until tomorrow. */
+    static void limitSheet(final Activity a, final Runnable after) {
+        final long now = System.currentTimeMillis();
+        final boolean locked = ScrollCount.locked(a, now);
+        final Dialog d = new Dialog(a);
+        LinearLayout sheet = sheet(a, d);
+        sheet.addView(Ui.title(a, "Daily *limit*", 34, Ui.INK));
+        TextView sub = Ui.text(a, locked
+                ? "You've hit today's limit, so it can only go down until midnight. Tomorrow you can raise it or turn it off."
+                : "When today's count reaches it, reels, posts and stories close until midnight. Messages still work.", 15, Ui.SUB, Ui.REGULAR);
+        sub.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 16));
+        sheet.addView(sub);
+        FlowLayout chips = new FlowLayout(a, Ui.dp(a, 8));
+        int current = ScrollCount.limit(a);
+        for (final int v : ScrollCount.LIMITS) {
+            boolean allowed = ScrollCount.canSetLimit(a, v, now);
+            TextView ch = Ui.chip(a, v == 0 ? "Off" : String.valueOf(v), v == current);
+            ch.setContentDescription(v == 0 ? "No limit" : v + " a day" + (allowed ? "" : ", not until tomorrow"));
+            ch.setEnabled(allowed);
+            ch.setAlpha(allowed ? 1f : 0.35f);
+            ch.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View view) {
+                    if (!ScrollCount.canSetLimit(a, v, System.currentTimeMillis())) return;
+                    ScrollCount.setLimit(a, v);
+                    d.dismiss();
+                    if (after != null) after.run();
+                }
+            });
+            chips.addView(ch);
+        }
+        sheet.addView(chips, Ui.lp(-1, -2));
+        TextView note = Ui.text(a, "Counts are close, not exact. Turning the counter off in Accessibility also turns the lock off.", 13, Ui.MUTED, Ui.REGULAR);
+        note.setPadding(0, Ui.dp(a, 14), 0, 0);
+        sheet.addView(note);
+        TextView close = Ui.softButton(a, "Close");
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        sheet.addView(close, Ui.lpm(a, -1, -2, 0, 16, 0, 0));
+        show(d, sheet);
+    }
+
     /** The two numbered steps to switch the counter on. */
     static View accessSteps(Activity a) {
         LinearLayout steps = Ui.group(a);
@@ -414,7 +504,7 @@ public final class ScrollUi {
         LinearLayout g = Ui.group(c);
         g.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 4));
         String[][] points = {
-                {"What it reads", "Only inside Instagram, YouTube, Snapchat and Pinterest: the names of the screens that scroll, like the reels feed. That's how it adds one for each new reel, post, story, Short or pin."},
+                {"What it reads", "Only inside Instagram, YouTube, Snapchat and Pinterest: the names of the screens that scroll, like the reels feed. That's how it adds one for each new reel, post, story, Short or pin. If you set a daily limit, it sends you to the home screen when a feed moves after you reach it."},
                 {"What it never reads", "Your messages, photos, passwords or anything you type. It gets nothing at all from other apps, so bank and payment apps stay out of its sight."},
                 {"Where it goes", "Nowhere. Counts are kept on this phone. Nothing is sent, shared or sold, and there are no ads."},
                 {"You're in charge", "Turn it off any time in Accessibility settings or in this app's Settings. Some bank apps ask you to turn Accessibility apps off while you pay."},
@@ -478,6 +568,8 @@ public final class ScrollUi {
             g.addView(status);
             g.addView(Ui.divider(a, Ui.LINE_SOFT));
             g.addView(popupRow(a, s));
+            g.addView(Ui.divider(a, Ui.LINE_SOFT));
+            g.addView(limitRow(a, rerender));
         }
         box.addView(g, Ui.lp(-1, -2));
         if (!tracking) return box;

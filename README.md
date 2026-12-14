@@ -40,6 +40,10 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 - The Scroll tab shows today's total, a row per app with what it was ("37 reels, 16 posts and 7 stories"),
   the change against yesterday, and the last 7 days.
 - Optional small card with today's count for a few seconds when you open one of the apps.
+- Daily limit (hard lock): when today's count reaches it, any reel, post or story sends you to the home screen
+  and a lock screen until midnight. Chats and search still work. While locked, the limit can only go down.
+- Feed posts are counted by how far the feed moves (about one post per 80% of the feed's height), not by list
+  rows, since each post is several rows and photo carousels scroll sideways.
 - It is an Accessibility service that only watches those four apps, notices when a feed moves to a new item,
   and never reads what is on screen. Counts are estimates. Snapchat, Pinterest, Instagram posts and stories are
   recognised by the names of their screens, which have not been checked on a real phone; if a count stays at 0,

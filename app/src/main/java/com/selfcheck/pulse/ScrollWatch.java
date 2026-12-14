@@ -3,6 +3,8 @@ package com.selfcheck.pulse;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -32,12 +34,29 @@ public class ScrollWatch extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getPackageName() == null) return;
         int type = e.getEventType();
-        handle(e.getPackageName().toString(), type,
-                type == AccessibilityEvent.TYPE_VIEW_SCROLLED ? viewIds(e) : null, e.getFromIndex(), System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        if (type != AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            handle(e.getPackageName().toString(), type, null, -1, now);
+            return;
+        }
+        int[] height = new int[1];
+        List<String> ids = viewIds(e, height);
+        int from = e.getFromIndex(), to = e.getToIndex();
+        int rows = from >= 0 && to >= from ? to - from + 1 : -1;
+        int deltaY = ScrollCount.Tracker.NO_DELTA;
+        if (Build.VERSION.SDK_INT >= 28) {
+            int d = e.getScrollDeltaY();
+            if (d != -1) deltaY = d; // -1 is Android's "not set"
+        }
+        handle(e.getPackageName().toString(), type, ids, from, rows, deltaY, height[0], now);
+    }
+
+    void handle(String pkg, int type, List<String> ids, int index, long now) {
+        handle(pkg, type, ids, index, -1, ScrollCount.Tracker.NO_DELTA, 0, now);
     }
 
     /** Everything the service does with one event (kept apart from AccessibilityEvent so it can be tested). */
-    void handle(String pkg, int type, List<String> ids, int index, long now) {
+    void handle(String pkg, int type, List<String> ids, int index, int rows, int deltaY, int viewport, long now) {
         ScrollCount.App app = ScrollCount.app(pkg);
         if (app == null || !ScrollCount.tracking(this) || !ScrollCount.counted(this, pkg)) return;
         Long seen = lastSeen.get(pkg);
@@ -52,9 +71,37 @@ public class ScrollWatch extends AccessibilityService {
             t.reset();
         } else if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             int kind = ScrollCount.kind(pkg, ids);
-            ScrollCount.add(this, kind, t.onScroll(kind, index, now), now);
+            if (kind != ScrollCount.NONE && ScrollCount.locked(this, now)) {
+                lockOut(pkg, now);
+                return;
+            }
+            int n = t.onScroll(kind, index, rows, deltaY, viewport, now);
+            ScrollCount.add(this, kind, n, now);
             remember(pkg, ids, kind);
+            if (n > 0 && ScrollCount.locked(this, now)) lockOut(pkg, now);
         }
+    }
+
+    private long lockedAt;
+
+    /**
+     * Hard lock: today's limit is reached and a feed moved, so go to the home screen and say why.
+     * Only feeds trigger it, so messages and search still work.
+     */
+    void lockOut(String pkg, long now) {
+        if (now - lockedAt < 1500) return; // one feed sends a burst of scroll events
+        lockedAt = now;
+        t(pkg).reset();
+        performGlobalAction(GLOBAL_ACTION_HOME);
+        try {
+            startActivity(LockActivity.intent(this, pkg));
+        } catch (RuntimeException ignored) {}
+    }
+
+    private ScrollCount.Tracker t(String pkg) {
+        ScrollCount.Tracker t = trackers.get(pkg);
+        if (t == null) { t = new ScrollCount.Tracker(); trackers.put(pkg, t); }
+        return t;
     }
 
     private final Map<String, String> lastIds = new HashMap<>();
@@ -82,9 +129,14 @@ public class ScrollWatch extends AccessibilityService {
     View shownForTests() { return shown; }
 
     /** View names of the scrolled view and a few of its parents, e.g. "com.instagram.android:id/clips_viewer_view_pager". */
-    private static List<String> viewIds(AccessibilityEvent e) {
+    private static List<String> viewIds(AccessibilityEvent e, int[] height) {
         List<String> ids = new ArrayList<>();
         AccessibilityNodeInfo n = e.getSource();
+        if (n != null) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            height[0] = Math.max(0, r.height());
+        }
         for (int i = 0; n != null && i < 8; i++) {
             ids.add(n.getViewIdResourceName());
             AccessibilityNodeInfo parent = n.getParent();

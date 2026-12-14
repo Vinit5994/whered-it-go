@@ -297,6 +297,36 @@ public class Shots {
         saveView(bg, a.getResources().getDisplayMetrics().widthPixels, "45-popup-card");
     }
 
+    @Test public void hardLock() throws Exception {
+        seed();
+        seedScroll();
+        Pro.setActive(app, true);
+        long now = System.currentTimeMillis();
+        int w = app.getResources().getDisplayMetrics().widthPixels;
+        int total = ScrollCount.total(app, now);
+        ScrollCount.setLimit(app, 300);
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        tab(a, "Scroll");
+        save(a, "46-scroll-limit-left");
+        tab(a, "Settings");
+        saveScroll(a, "47-settings-limit-full");
+        ScrollUi.limitSheet(a, null);
+        android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        saveView(d.getWindow().getDecorView(), w, "48-limit-sheet");
+        d.dismiss();
+
+        ScrollCount.setLimit(app, Math.max(1, total));
+        a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        tab(a, "Scroll");
+        save(a, "46b-scroll-locked");
+        ScrollUi.limitSheet(a, null);
+        d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        saveView(d.getWindow().getDecorView(), w, "48b-limit-sheet-locked");
+        d.dismiss();
+        Activity lock = Robolectric.buildActivity(LockActivity.class, LockActivity.intent(app, ScrollCount.INSTAGRAM)).setup().get();
+        save(lock, "49-lock-screen");
+    }
+
     @Test public void paywall() throws Exception {
         final java.util.List<Store.Plan> plans = java.util.Arrays.asList(
                 new Store.Plan(Pro.YEARLY, "₹999.00", 999_000_000L, "INR", "P1Y", 7, "y", null),
