@@ -1,13 +1,10 @@
 package com.selfcheck.pulse;
 
-import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.PowerManager;
-import android.provider.Settings;
 
-/** Fires at every check-in time: buzzes, records a pending check-in and shows the rating card. */
+/** Fires at every check-in time: buzzes, records a pending check-in and shows the check-in notification. */
 public class AlarmReceiver extends BroadcastReceiver {
     static final String ACTION_TEST = "com.selfcheck.pulse.TEST";
 
@@ -43,16 +40,5 @@ public class AlarmReceiver extends BroadcastReceiver {
         long id = e.id;
         if (!test && (e.status == Db.DONE || e.status == Db.SKIPPED)) return;
         Notifier.showPrompt(c, id, blockStart, slot);
-        if (p.popup() && canPopUpNow(c)) {
-            Overlay.show(c, id);
-        }
-    }
-
-    /** The card pops over other apps only while the phone is unlocked and in use. */
-    static boolean canPopUpNow(Context c) {
-        if (!Settings.canDrawOverlays(c)) return false;
-        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
-        KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
-        return pm.isInteractive() && !km.isKeyguardLocked();
     }
 }

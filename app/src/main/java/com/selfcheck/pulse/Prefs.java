@@ -55,9 +55,6 @@ public final class Prefs {
     public int buzzMs() { return sp.getInt("buzz_ms", 2000); }
     public void setBuzzMs(int v) { sp.edit().putInt("buzz_ms", Math.max(500, Math.min(10000, v))).apply(); }
 
-    /** Pop the rating card over other apps when the phone is in use. */
-    public boolean popup() { return sp.getBoolean("popup", true); }
-    public void setPopup(boolean v) { sp.edit().putBoolean("popup", v).apply(); }
 
     /** When the next check-in alarm is due (for display only). */
     public long nextAt() { return sp.getLong("next_at", -1); }

@@ -8,7 +8,10 @@ import android.os.Build;
 
 import java.util.TimeZone;
 
-/** Keeps exactly one exact alarm set for the next check-in. */
+/**
+ * Keeps one alarm set for the next check-in. The app doesn't ask for the exact-alarm permission (Google Play
+ * keeps it for alarm-clock and calendar apps), so on Android 12+ the alarm can come a few minutes late in Doze.
+ */
 public final class Alarms {
     private Alarms() {}
 

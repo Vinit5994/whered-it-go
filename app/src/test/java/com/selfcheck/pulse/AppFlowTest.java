@@ -43,7 +43,6 @@ public class AppFlowTest {
 
     @Before public void setUp() {
         Db.resetForTests();
-        Overlay.dismiss();
         app = RuntimeEnvironment.getApplication();
         app.getSharedPreferences("pro", 0).edit().clear().commit();
         Pro.testStore = null;
@@ -239,7 +238,9 @@ public class AppFlowTest {
         // Step 3: Time permissions
         assertTrue(has(root, "Let it reach you"));
         assertTrue(has(root, "Notifications"));
-        assertTrue(has(root, "Display over other apps"));
+        assertTrue(has(root, "No battery limits"));
+        assertFalse("no draw-over-apps permission", has(root, "Display over other apps"));
+        assertFalse("no exact-alarm permission", has(root, "Alarms and reminders"));
         // Back goes one step back, Next comes forward again
         text(root, "‹  Back").performClick();
         idle();
@@ -440,17 +441,15 @@ public class AppFlowTest {
         assertEquals(Db.MISSED, Db.get(app).find(e.id).status);
     }
 
-    @Test public void popupAppearsOverOtherAppsAndSubmits() {
+    @Test public void ringShowsTheCheckInAsANotification() {
         finishSetup();
-        ShadowSettings.setCanDrawOverlays(true);
         shadowOf((PowerManager) app.getSystemService(Context.POWER_SERVICE)).turnScreenOn(true);
         app.sendBroadcast(new Intent(app, AlarmReceiver.class).setAction(AlarmReceiver.ACTION_TEST));
         idle();
-        assertTrue("overlay is showing", Overlay.isShowing());
         Db.Entry e = Db.get(app).latestPending();
         assertNotNull(e);
-        Overlay.dismiss();
-        assertFalse(Overlay.isShowing());
+        NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
+        assertFalse("the check-in is in the notification shade", shadowOf(nm).getAllNotifications().isEmpty());
     }
 
     @Test public void writeWhatYouDidOnCheckInScreen() {

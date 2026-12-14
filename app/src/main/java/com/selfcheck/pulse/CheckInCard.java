@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * The check-in: "What did you do in the last N minutes?" with a note box, three quick answers,
- * optional stars, Save and Skip. Shared by the full screen and the pop-up over other apps.
+ * optional stars, Save and Skip. Used by the check-in screen.
  */
 public final class CheckInCard {
     private CheckInCard() {}

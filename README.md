@@ -25,13 +25,13 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 - **Buzzes at the end of each block**: with a 9:00 start and 15 min, the first buzz is at 9:15 and asks about 9:00 to 9:15.
 - **Check-in screen** (dark, full screen, also over the lock screen): a big note box, quick answers
   (*Same as before*, *Break*, *Wasted it*), optional 1 to 5 stars, **Save** and **Skip this one**.
-  With "Display over other apps" it pops up on top of whatever you're using.
+  Each check-in arrives as a notification; tap it to write.
 - **Today / History** inside the Time tab: countdown to the next check-in, a bar for each slot of the day,
   written / missed / average tiles, "Log what I just did" and the day's notes; or a week or month with a bar per day.
 - **Pause and resume**: a *Pause* button at the top right of Time and Settings opens a sheet (30 minutes, 1 hour,
   2 hours, until tomorrow, until I resume). A timed pause starts again by itself.
 - An unanswered check-in becomes "Missed" when the next one rings; you can still write it late.
-- Survives reboots, app updates, time and time-zone changes. Uses exact alarm-clock alarms so Doze doesn't delay it.
+- Survives reboots, app updates, time and time-zone changes. It doesn't ask for exact alarms (Google Play keeps those for alarm apps), so with the screen off a buzz can come a few minutes late.
 - Check-ins can be switched off entirely in Settings (the Time tab then offers to set them up).
 
 ### Scroll
@@ -90,8 +90,8 @@ Motion (off when the phone's animations are turned off):
 1. Copy `WheredItGo.apk` to the phone and open it.
 2. Allow "Install unknown apps" for the app you opened it from (Files, Chrome, etc.) when Android asks.
 3. Pick your interval, hours and days, tap **Next**, then tap **Allow** on each row:
-   Notifications, Exact alarms, Display over other apps, No battery limits, and on Android 14+ Full-screen alerts.
-4. Tap **Start**. Settings > "Send a test check-in now" shows the buzz and pop-up straight away.
+   Notifications and No battery limits.
+4. Tap **Start**. Settings > "Send a test check-in now" shows the buzz and notification straight away.
 
 To count what you scroll, tap **Turn it on** on the Scroll tab, then **Open settings** and switch on *Where'd It Go?*
 under Accessibility (often in Downloaded apps). On Android 13 and up, an app installed from an APK file first

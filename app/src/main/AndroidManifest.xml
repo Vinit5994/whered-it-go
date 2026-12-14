@@ -5,10 +5,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Exact timing is optional: the person can allow it in Settings, otherwise the buzz may come a few minutes late. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- Pops the check-in card over the app in use. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Google Play Billing, for Pro. The billing library adds this too in the Gradle build. -->
     <uses-permission android:name="com.android.vending.BILLING" />
 

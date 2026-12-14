@@ -365,11 +365,6 @@ public final class SettingsUi {
         });
         g.addView(r1);
         g.addView(Ui.divider(a, Ui.LINE_SOFT));
-        g.addView(switchRow("Pop up over other apps", "Write it without opening the app", p.popup(),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override public void onCheckedChanged(CompoundButton b, boolean on) { p.setPopup(on); changed(); }
-                }));
-        g.addView(Ui.divider(a, Ui.LINE_SOFT));
         TextView test = Ui.linkButton(a, "Try the buzz now", Ui.INK);
         test.setMinHeight(Ui.dp(a, 56));
         test.setOnClickListener(new View.OnClickListener() {
@@ -439,16 +434,6 @@ public final class SettingsUi {
                     open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName()));
                 }
             }
-        }));
-        list.add(new Perm("Alarms and reminders", "Buzzes right on time. Without it, it can be a few minutes late.", new Check() {
-            @Override public boolean ok() { return Alarms.canExact(a); }
-            @Override public void fix() {
-                if (Build.VERSION.SDK_INT >= 31) open(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg()));
-            }
-        }));
-        list.add(new Perm("Display over other apps", "Pops the check-in over any app.", new Check() {
-            @Override public boolean ok() { return Settings.canDrawOverlays(a); }
-            @Override public void fix() { open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg())); }
         }));
         list.add(new Perm("No battery limits", "Stops the phone delaying it.", new Check() {
             @Override public boolean ok() {

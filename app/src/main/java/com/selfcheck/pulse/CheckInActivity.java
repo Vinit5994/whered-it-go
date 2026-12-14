@@ -80,7 +80,6 @@ public class CheckInActivity extends Activity {
             @Override public void onSkip() {
                 if (entry.id > 0 && entry.status != Db.DONE) Db.get(CheckInActivity.this).setStatus(entry.id, Db.SKIPPED);
                 Notifier.cancel(CheckInActivity.this);
-                Overlay.dismiss();
                 finish();
             }
             @Override public void onLater() { finish(); }
@@ -120,7 +119,6 @@ public class CheckInActivity extends Activity {
         }
         db.answer(entry.id, rating, remark);
         Notifier.cancel(this);
-        Overlay.dismiss();
         showDone(rating);
     }
 

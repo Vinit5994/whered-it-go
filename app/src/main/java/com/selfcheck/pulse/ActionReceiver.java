@@ -14,7 +14,6 @@ public class ActionReceiver extends BroadcastReceiver {
         if (ACTION_SKIP.equals(intent.getAction()) && id > 0) {
             Db.get(c).setStatus(id, Db.SKIPPED);
             Notifier.cancel(c);
-            Overlay.dismiss();
         }
     }
 }
