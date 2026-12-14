@@ -63,9 +63,10 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 - Free: Time check-ins, and Scroll counts Instagram Reels only, with the last 7 days of history in view.
 - Pro: everything in all five apps (posts, stories, Shorts, Snapchat, Pinterest, X), the hard lock at a daily limit, all history (7 days, 30 days or every day since the first check-in) and CSV export.
 - History is never deleted on Free or Pro; Free only shows the last 7 days.
-- Pricing is pitched as about ₹1 a day: ₹30 a month and ₹365 a year (set in Play Console). The paywall shows the billed price as the headline and the per-day figure small, worked out from Play's price. A Google Play subscription "pro" with base plans "yearly" and "monthly"; a free-trial offer on a base plan shows as a trial. The offer opens once after the pledge, then only from locked spots.
+- Pricing: full price ₹199 a month or ₹1,499 a year, with a launch offer of about ₹1 a day (₹30 a month, ₹365 for the first year). The paywall shows the full price struck through, the launch price as the headline, the per-day figure small, and in the fine print how long the launch price lasts and what it renews at. Every figure comes from Google Play, so the struck price is always the real renewal price. A Google Play subscription "pro" with base plans "yearly" and "monthly"; an offer with a cheaper first phase shows as the launch offer, and a free phase shows as a trial. The offer opens once after the pledge, then only from locked spots.
 - Billing code is in `app/src/billing` (Google Play Billing Library 9.2.1) and only goes into the Gradle build. `build.sh` makes a test build without it, where the offer says Pro isn't available.
-- Before release: in Play Console, create the subscription "pro" with base plans "yearly" (₹365) and "monthly" (₹30) and a 7-day free-trial offer, then test with license testers on a testing track.
+- Before release: in Play Console, create the subscription "pro" with base plans "yearly" (₹1,499) and "monthly" (₹199). Add a launch offer to each for new customers: a 7-day free trial if you want one, then a discounted phase (₹365 for 1 year on yearly, ₹30 a month for as many months as you choose on monthly). End the offer in Play Console when the launch period is over; the app stops showing it on its own. Test with license testers on a testing track.
+- Keep the offer honest: show ₹199 and ₹1,499 struck through only while those are the prices people renew at, and don't add countdowns or "ends today" lines unless the offer really ends then.
 
 ## Look
 

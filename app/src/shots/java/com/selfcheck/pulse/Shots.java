@@ -348,8 +348,10 @@ public class Shots {
 
     @Test public void paywall() throws Exception {
         final java.util.List<Store.Plan> plans = java.util.Arrays.asList(
-                new Store.Plan(Pro.YEARLY, "₹365.00", 365_000_000L, "INR", "P1Y", 7, "y", null),
-                new Store.Plan(Pro.MONTHLY, "₹30.00", 30_000_000L, "INR", "P1M", 0, "m", null));
+                new Store.Plan(Pro.YEARLY, "₹1,499.00", 1_499_000_000L, "INR", "P1Y", 7, "y", null)
+                        .withOffer("₹365.00", 365_000_000L, "P1Y", 1),
+                new Store.Plan(Pro.MONTHLY, "₹199.00", 199_000_000L, "INR", "P1M", 0, "m", null)
+                        .withOffer("₹30.00", 30_000_000L, "P1M", 3));
         final Store.Listener[] l = new Store.Listener[1];
         Pro.testStore = new Store() {
             @Override public boolean available() { return true; }
@@ -364,7 +366,7 @@ public class Shots {
             save(a, "50-paywall");
             saveScroll(a, "50b-paywall-full");
             Activity m = Robolectric.buildActivity(PaywallActivity.class, PaywallActivity.intent(app, PaywallActivity.FROM_APP + ScrollCount.YOUTUBE)).setup().get();
-            View monthly = find(m, "Monthly, ₹30.00 a month");
+            View monthly = find(m, "Monthly, launch offer, ₹30.00 a month for your first 3 months, then ₹199.00 a month");
             monthly.performClick();
             save(m, "51-paywall-monthly-from-app");
             l[0].onPro(true);

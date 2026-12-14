@@ -82,26 +82,46 @@ public final class PlayStore implements Store, PurchasesUpdatedListener {
                 });
     }
 
-    /** One plan per base plan: its best offer for this person (a trial if they still qualify), else the base plan. */
+    /**
+     * One plan per base plan, using the best offer Google Play says this person can get: a launch price
+     * (a cheaper first phase), else a free trial, else the base plan. Play only lists offers they qualify for.
+     */
     static List<Plan> plans(ProductDetails d) {
         List<Plan> out = new ArrayList<>();
         List<ProductDetails.SubscriptionOfferDetails> offers = d.getSubscriptionOfferDetails();
         if (offers == null) return out;
         for (String base : new String[]{Pro.YEARLY, Pro.MONTHLY}) {
-            ProductDetails.SubscriptionOfferDetails basePlan = null, trial = null;
+            ProductDetails.SubscriptionOfferDetails basePlan = null, trial = null, launch = null;
             for (ProductDetails.SubscriptionOfferDetails o : offers) {
                 if (!base.equals(o.getBasePlanId())) continue;
                 if (o.getOfferId() == null) basePlan = o;
+                else if (discount(o) != null && launch == null) launch = o;
                 else if (trialDays(o) > 0 && trial == null) trial = o;
             }
-            ProductDetails.SubscriptionOfferDetails use = trial != null ? trial : basePlan;
+            ProductDetails.SubscriptionOfferDetails use = launch != null ? launch : trial != null ? trial : basePlan;
             if (use == null) continue;
             ProductDetails.PricingPhase full = lastPhase(use);
             if (full == null) continue;
-            out.add(new Plan(base, full.getFormattedPrice(), full.getPriceAmountMicros(), full.getPriceCurrencyCode(),
-                    full.getBillingPeriod(), trialDays(use), use.getOfferToken(), d));
+            Plan plan = new Plan(base, full.getFormattedPrice(), full.getPriceAmountMicros(), full.getPriceCurrencyCode(),
+                    full.getBillingPeriod(), trialDays(use), use.getOfferToken(), d);
+            ProductDetails.PricingPhase cut = discount(use);
+            if (cut != null) plan = plan.withOffer(cut.getFormattedPrice(), cut.getPriceAmountMicros(),
+                    cut.getBillingPeriod(), cut.getBillingCycleCount());
+            out.add(plan);
         }
         return out;
+    }
+
+    /** A paid phase before the last one that costs less than the full price: the launch price. */
+    private static ProductDetails.PricingPhase discount(ProductDetails.SubscriptionOfferDetails o) {
+        List<ProductDetails.PricingPhase> list = o.getPricingPhases().getPricingPhaseList();
+        if (list.size() < 2) return null;
+        long full = list.get(list.size() - 1).getPriceAmountMicros();
+        for (int i = 0; i < list.size() - 1; i++) {
+            ProductDetails.PricingPhase p = list.get(i);
+            if (p.getPriceAmountMicros() > 0 && p.getPriceAmountMicros() < full) return p;
+        }
+        return null;
     }
 
     private static int trialDays(ProductDetails.SubscriptionOfferDetails o) {

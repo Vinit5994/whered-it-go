@@ -414,7 +414,7 @@ public class ScrollCountTest {
             assertTrue(t.contains("Works out to ₹1 a day"));
             assertTrue("yearly is picked first", t.contains("Start my 7-day free trial"));
             String fine = null;
-            for (String s : t) if (s.startsWith("Free for 7 days, then ₹365.00 a year from ")) fine = s;
+            for (String s : t) if (s.startsWith("Free for 7 days, then ₹365.00 a year. The trial ends ")) fine = s;
             assertNotNull(t.toString(), fine);
             assertTrue(fine.contains("Renews automatically until you cancel"));
             assertTrue(fine.contains("Payments and subscriptions"));
@@ -431,6 +431,47 @@ public class ScrollCountTest {
             l[0].onPro(true);
             assertTrue(Pro.active(app));
             assertTrue(texts(root(a)).contains("Everything is counted from now on."));
+        } finally {
+            Pro.testStore = null;
+        }
+    }
+
+    @Test public void launchOfferShowsTheRealPriceStruckThroughAndWhenItStarts() {
+        final List<Store.Plan> plans = Arrays.asList(
+                new Store.Plan(Pro.YEARLY, "₹1,499.00", 1_499_000_000L, "INR", "P1Y", 7, "y", null)
+                        .withOffer("₹365.00", 365_000_000L, "P1Y", 1),
+                new Store.Plan(Pro.MONTHLY, "₹199.00", 199_000_000L, "INR", "P1M", 0, "m", null)
+                        .withOffer("₹30.00", 30_000_000L, "P1M", 3));
+        assertEquals("your first year", plans.get(0).offerSpan());
+        assertEquals("₹30.00 a month for your first 3 months", plans.get(1).offerTerms());
+        // An "offer" that isn't cheaper is no offer
+        assertFalse(new Store.Plan(Pro.MONTHLY, "₹199.00", 199_000_000L, "INR", "P1M", 0, "m", null)
+                .withOffer("₹199.00", 199_000_000L, "P1M", 3).hasOffer());
+        Pro.setActive(app, false);
+        Pro.testStore = new Store() {
+            @Override public boolean available() { return true; }
+            @Override public void start(Listener x) { x.onPlans(plans); }
+            @Override public void buy(Activity a, Plan p) {}
+            @Override public void restore() {}
+            @Override public void stop() {}
+        };
+        try {
+            Activity a = Robolectric.buildActivity(PaywallActivity.class, PaywallActivity.intent(app, PaywallActivity.FROM_STORY)).setup().get();
+            List<String> t = texts(root(a));
+            assertTrue(t.toString(), t.contains("Launch offer: Pro is about ₹1 a day."));
+            assertTrue(t.contains("Launch offer"));
+            assertTrue(t.contains("₹1 a day for your first year"));
+            assertTrue(t.contains("₹365.00"));
+            TextView was = (TextView) find(root(a), "₹1,499.00");
+            assertTrue("the full price is struck through", (was.getPaintFlags() & android.graphics.Paint.STRIKE_THRU_TEXT_FLAG) != 0);
+            String fine = null;
+            for (String s : t) if (s.startsWith("Free for 7 days, then ₹365.00 for your first year, then ₹1,499.00 a year. The trial ends ")) fine = s;
+            assertNotNull(t.toString(), fine);
+            described(root(a), "Monthly, launch offer, ₹30.00 a month for your first 3 months, then ₹199.00 a month").performClick();
+            t = texts(root(a));
+            assertTrue(t.toString(), t.contains("Get Pro for ₹30.00 a month"));
+            assertTrue(t.contains("₹30.00 a month for your first 3 months, then ₹199.00 a month. The first ₹30.00 is charged today. "
+                    + "Renews automatically until you cancel. Cancel any time in Google Play, under Payments and subscriptions."));
         } finally {
             Pro.testStore = null;
         }

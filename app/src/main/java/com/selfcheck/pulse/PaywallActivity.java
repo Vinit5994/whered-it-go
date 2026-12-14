@@ -222,7 +222,7 @@ public class PaywallActivity extends Activity implements Store.Listener {
         }
         String day = cheapestPerDay();
         if (day != null) {
-            TextView d = Ui.text(this, "Pro is about " + day + " a day.", 13, Ui.SUB, Ui.MEDIUM);
+            TextView d = Ui.text(this, (anyOffer() ? "Launch offer: Pro is about " : "Pro is about ") + day + " a day.", 13, Ui.SUB, Ui.MEDIUM);
             d.setGravity(Gravity.CENTER);
             d.setPadding(0, 0, 0, Ui.dp(this, 10));
             planBox.addView(d, Ui.lp(-1, -2));
@@ -233,7 +233,7 @@ public class PaywallActivity extends Activity implements Store.Listener {
         }
         buy.setEnabled(true);
         buy.setAlpha(1f);
-        buy.setText(chosen.trialDays > 0 ? "Start my " + chosen.trialDays + "-day free trial" : "Get Pro for " + chosen.price + " a " + chosen.unit());
+        buy.setText(chosen.trialDays > 0 ? "Start my " + chosen.trialDays + "-day free trial" : "Get Pro for " + chosen.firstPrice() + " a " + chosen.firstUnit());
         fine.setText(fineText(chosen, System.currentTimeMillis()));
     }
 
@@ -242,12 +242,16 @@ public class PaywallActivity extends Activity implements Store.Listener {
         Store.Plan best = null;
         double low = Double.MAX_VALUE;
         for (Store.Plan p : plans) {
-            int d = Store.Plan.days(p.period);
-            if (d <= 0 || p.micros <= 0 || p.perDay() == null) continue;
-            double v = (double) p.micros / d;
+            double v = p.firstPerDayMicros();
+            if (v <= 0 || p.perDay() == null) continue;
             if (v < low) { low = v; best = p; }
         }
         return best == null ? null : best.perDay();
+    }
+
+    private boolean anyOffer() {
+        for (Store.Plan p : plans) if (p.hasOffer()) return true;
+        return false;
     }
 
     private String unavailable() {
@@ -255,7 +259,11 @@ public class PaywallActivity extends Activity implements Store.Listener {
                 : "This copy of the app can't sell Pro. Get " + Ui.APP_NAME + " from Google Play to buy it.";
     }
 
-    /** One plan: the full price is the headline; the per-day figure ("₹1 a day") stays small under it. */
+    /**
+     * One plan: the price billed first is the headline; the per-day figure ("₹1 a day") stays small under it.
+     * With a launch offer, the full price it renews at is shown struck through above it, and the fine print
+     * says when the full price starts. Both come from Google Play, so the struck price is the real renewal price.
+     */
     private View planCard(final Store.Plan p) {
         boolean on = p == chosen;
         LinearLayout card = Ui.hbox(this);
@@ -266,16 +274,17 @@ public class PaywallActivity extends Activity implements Store.Listener {
         LinearLayout head = Ui.hbox(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(Ui.text(this, p.yearly() ? "Yearly" : "Monthly", 16, Ui.INK, Ui.MEDIUM));
-        if (p.trialDays > 0) {
-            TextView tag = Ui.text(this, p.trialDays + " days free", 12, 0xFFFFFFFF, Ui.MEDIUM);
-            tag.setPadding(Ui.dp(this, 8), Ui.dp(this, 2), Ui.dp(this, 8), Ui.dp(this, 3));
-            tag.setBackground(Ui.round(Ui.GREEN, Ui.dp(this, 999)));
-            LinearLayout.LayoutParams tl = Ui.lp(-2, -2);
-            tl.leftMargin = Ui.dp(this, 8);
-            head.addView(tag, tl);
-        }
         texts.addView(head);
-        String small = p.perDay() != null ? "Works out to " + p.perDay() + " a day"
+        // Tags sit on their own line so a narrow card never squeezes them
+        LinearLayout tags = Ui.hbox(this);
+        if (p.hasOffer()) tags.addView(tag("Launch offer", Ui.SCROLL, tags.getChildCount() > 0));
+        if (p.trialDays > 0) tags.addView(tag(p.trialDays + " days free", Ui.GREEN, tags.getChildCount() > 0));
+        if (tags.getChildCount() > 0) {
+            tags.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 2));
+            texts.addView(tags);
+        }
+        String small = p.hasOffer() && p.perDay() != null ? p.perDay() + " a day for " + p.offerSpan()
+                : p.perDay() != null ? "Works out to " + p.perDay() + " a day"
                 : p.perMonth() != null ? "Works out to " + p.perMonth() + " a month" : "Renews every " + p.unit();
         TextView s = Ui.text(this, small, 13, Ui.MUTED, Ui.REGULAR);
         s.setPadding(0, Ui.dp(this, 2), 0, 0);
@@ -283,17 +292,24 @@ public class PaywallActivity extends Activity implements Store.Listener {
         card.addView(texts, Ui.weight(1));
         LinearLayout price = Ui.vbox(this);
         price.setGravity(Gravity.END);
-        TextView big = Ui.text(this, p.price, 20, Ui.INK, Ui.BOLD);
+        if (p.hasOffer()) {
+            TextView was = Ui.text(this, p.price, 13, Ui.MUTED, Ui.REGULAR);
+            was.setPaintFlags(was.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+            was.setGravity(Gravity.END);
+            price.addView(was);
+        }
+        TextView big = Ui.text(this, p.firstPrice(), 20, Ui.INK, Ui.BOLD);
         big.setGravity(Gravity.END);
         price.addView(big);
-        TextView per = Ui.text(this, "a " + p.unit(), 13, Ui.SUB, Ui.REGULAR);
+        TextView per = Ui.text(this, "a " + p.firstUnit(), 13, Ui.SUB, Ui.REGULAR);
         per.setGravity(Gravity.END);
         price.addView(per);
         card.addView(price);
         card.setClickable(true);
         card.setFocusable(true);
         card.setSelected(on);
-        card.setContentDescription((p.yearly() ? "Yearly, " : "Monthly, ") + p.price + " a " + p.unit()
+        card.setContentDescription((p.yearly() ? "Yearly, " : "Monthly, ")
+                + (p.hasOffer() ? "launch offer, " + p.offerTerms() + ", then " + p.price + " a " + p.unit() : p.price + " a " + p.unit())
                 + (p.trialDays > 0 ? ", " + p.trialDays + " days free" : "") + (on ? ", selected" : ""));
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { chosen = p; showPlans(); }
@@ -301,16 +317,28 @@ public class PaywallActivity extends Activity implements Store.Listener {
         return card;
     }
 
-    /** Play's required terms, in plain words: what it costs after the trial, when it renews, how to cancel. */
+    /** Play's required terms, in plain words: what it costs after the trial and any launch price, when it renews, how to cancel. */
     static String fineText(Store.Plan p, long now) {
         String cancel = "Renews automatically until you cancel. Cancel any time in Google Play, under Payments and subscriptions.";
+        String paid = p.hasOffer() ? p.offerTerms() + ", then " + p.price + " a " + p.unit() : p.price + " a " + p.unit();
         if (p.trialDays > 0) {
             String end = new SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"), Locale.getDefault())
                     .format(new Date(now + p.trialDays * 86_400_000L));
-            return "Free for " + p.trialDays + " days, then " + p.price + " a " + p.unit() + " from " + end
+            return "Free for " + p.trialDays + " days, then " + paid + ". The trial ends " + end
                     + ". Cancel before then and you pay nothing. " + cancel;
         }
-        return p.price + " a " + p.unit() + ", charged today. " + cancel;
+        return p.hasOffer() ? paid + ". The first " + p.firstPrice() + " is charged today. " + cancel
+                : paid + ", charged today. " + cancel;
+    }
+
+    private TextView tag(String text, int color, boolean gap) {
+        TextView tag = Ui.text(this, text, 12, 0xFFFFFFFF, Ui.MEDIUM);
+        tag.setPadding(Ui.dp(this, 8), Ui.dp(this, 2), Ui.dp(this, 8), Ui.dp(this, 3));
+        tag.setBackground(Ui.round(color, Ui.dp(this, 999)));
+        LinearLayout.LayoutParams tl = Ui.lp(-2, -2);
+        tl.leftMargin = gap ? Ui.dp(this, 6) : 0;
+        tag.setLayoutParams(tl);
+        return tag;
     }
 
     private void buy() {

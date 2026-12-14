@@ -41,16 +41,71 @@ interface Store {
         final int trialDays;       // 0 when this plan has no free trial for this person
         final String offerToken;
         final Object details;      // the store's own product object
+        // A launch offer set in Play Console: a lower price for the first few billing periods, then the full price above.
+        final String offerPrice;   // e.g. "₹365.00"; null when there is no offer
+        final long offerMicros;
+        final String offerPeriod;  // how often the offer price is billed, e.g. "P1M"
+        final int offerCycles;     // how many times it is billed before the full price starts
 
         Plan(String basePlan, String price, long micros, String currency, String period, int trialDays, String offerToken, Object details) {
+            this(basePlan, price, micros, currency, period, trialDays, offerToken, details, null, 0, null, 0);
+        }
+
+        private Plan(String basePlan, String price, long micros, String currency, String period, int trialDays, String offerToken, Object details,
+                     String offerPrice, long offerMicros, String offerPeriod, int offerCycles) {
             this.basePlan = basePlan; this.price = price; this.micros = micros; this.currency = currency;
             this.period = period; this.trialDays = trialDays; this.offerToken = offerToken; this.details = details;
+            this.offerPrice = offerPrice; this.offerMicros = offerMicros; this.offerPeriod = offerPeriod; this.offerCycles = offerCycles;
+        }
+
+        /** The same plan with a launch offer: {@code price} billed every {@code period}, {@code cycles} times, then the full price. */
+        Plan withOffer(String price, long micros, String period, int cycles) {
+            return new Plan(basePlan, this.price, this.micros, currency, this.period, trialDays, offerToken, details,
+                    price, micros, period, Math.max(1, cycles));
+        }
+
+        /** True when a launch offer makes the first periods cheaper than the full price. */
+        boolean hasOffer() { return offerPrice != null && offerMicros > 0 && offerMicros < micros && days(offerPeriod) > 0; }
+
+        /** What is billed first: the offer price when there is one, else the full price. */
+        String firstPrice() { return hasOffer() ? offerPrice : price; }
+
+        /** "year" or "month" for the offer price, as in "₹30 a month". */
+        String firstUnit() { return hasOffer() ? unitOf(offerPeriod) : unit(); }
+
+        /** The launch price in words: "₹365.00 for your first year", "₹30.00 a month for your first 3 months". */
+        String offerTerms() {
+            if (!hasOffer()) return null;
+            return offerCycles == 1 ? offerPrice + " for " + offerSpan() : offerPrice + " a " + firstUnit() + " for " + offerSpan();
+        }
+
+        /** How long the offer lasts: "your first year", "your first 3 months". Null without an offer. */
+        String offerSpan() {
+            if (!hasOffer()) return null;
+            int m = months(offerPeriod) * offerCycles;
+            if (offerPeriod.endsWith("D") || offerPeriod.endsWith("W")) {
+                int d = days(offerPeriod) * offerCycles;
+                return d == 1 ? "your first day" : "your first " + d + " days";
+            }
+            if (m % 12 == 0) return m == 12 ? "your first year" : "your first " + (m / 12) + " years";
+            return m == 1 ? "your first month" : "your first " + m + " months";
         }
 
         boolean yearly() { return period != null && period.endsWith("Y"); }
 
         /** "year" or "month", for "₹999 a year". */
-        String unit() { return yearly() ? "year" : months(period) > 1 ? months(period) + " months" : "month"; }
+        String unit() { return unitOf(period); }
+
+        static String unitOf(String period) {
+            if (period != null && period.endsWith("Y")) return num(period) > 1 ? num(period) + " years" : "year";
+            return months(period) > 1 ? months(period) + " months" : "month";
+        }
+
+        /** Micros per day of what is billed first, for comparing plans. 0 when unknown. */
+        double firstPerDayMicros() {
+            int d = days(hasOffer() ? offerPeriod : period);
+            return d <= 0 ? 0 : (double) (hasOffer() ? offerMicros : micros) / d;
+        }
 
         /** A yearly price spread over 12 months, in the same currency: "₹83.25". Shown small, never as the headline. */
         String perMonth() {
@@ -64,12 +119,13 @@ interface Store {
             }
         }
 
-        /** The price spread over each day: "₹1" for ₹365 a year or ₹30 a month. Null when it can't be worked out. */
+        /** The first price spread over each day: "₹1" for ₹365 a year or ₹30 a month. Null when it can't be worked out. */
         String perDay() {
-            int d = days(period);
-            if (micros <= 0 || currency == null || d <= 0) return null;
+            int d = days(hasOffer() ? offerPeriod : period);
+            long m = hasOffer() ? offerMicros : micros;
+            if (m <= 0 || currency == null || d <= 0) return null;
             try {
-                double v = micros / 1_000_000.0 / d;
+                double v = m / 1_000_000.0 / d;
                 NumberFormat f = NumberFormat.getCurrencyInstance(Locale.getDefault());
                 f.setCurrency(Currency.getInstance(currency));
                 boolean whole = Math.abs(v - Math.round(v)) < 0.005;
