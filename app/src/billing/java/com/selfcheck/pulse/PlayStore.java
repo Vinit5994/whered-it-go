@@ -28,16 +28,18 @@ import java.util.List;
 /**
  * Google Play Billing for the "pro" subscription (base plans "yearly" and "monthly"; a free-trial
  * offer on a base plan shows as a trial). Only compiled into the Gradle build, which has the library.
- * Pro is unlocked only for purchases Google Play reports as PURCHASED, and each is acknowledged so
- * Google doesn't refund it after three days.
+ * Pro is unlocked only for purchases Google Play reports as PURCHASED and signed with this app's Play
+ * key (see {@link Verify}), and each is acknowledged so Google doesn't refund it after three days.
  */
 public final class PlayStore implements Store, PurchasesUpdatedListener {
     private final BillingClient client;
+    private final String packageName;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Listener listener;
     private boolean ready;
 
     public PlayStore(Context c) {
+        packageName = c.getPackageName();
         client = BillingClient.newBuilder(c)
                 .setListener(this)
                 .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
@@ -152,6 +154,8 @@ public final class PlayStore implements Store, PurchasesUpdatedListener {
         boolean pro = false, pending = false;
         if (purchases != null) {
             for (Purchase p : purchases) {
+                // Only purchases Google signed, for this app's "pro" subscription; fake billing tools are refused.
+                if (!Verify.purchase(Verify.PLAY_KEY, p.getOriginalJson(), p.getSignature(), packageName)) continue;
                 if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
                     pro = true;
                     if (!p.isAcknowledged()) acknowledge(p);

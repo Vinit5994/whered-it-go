@@ -117,3 +117,21 @@ a simulated Android 14 phone. `app/src/test/stubs` holds tiny test-only stand-in
 org.robolectric:nativeruntime-dist-compat 1.0.12).
 
 The Gradle files are there so the project opens in Android Studio; they were not used to build this APK.
+
+## Security before a Play release
+Pro is checked on the phone, because the app has no server. These steps make that hard to get around:
+
+- **Purchase signatures:** paste the app's licensing key (Play Console, Monetize, Monetization setup) into
+  `Verify.PLAY_KEY`. Pro then turns on only for purchases Google Play signed for this app and the `pro` product,
+  so fake billing apps can't unlock it. While the key is empty, signatures aren't checked.
+- **Smaller, harder to read code:** the Gradle release build runs R8 (`minifyEnabled`, `shrinkResources`,
+  `app/proguard-rules.pro`).
+- **Automatic integrity protection:** turn it on in Play Console (Release, App integrity). Play then adds checks that
+  stop copies that were changed or installed from outside Play.
+- **Signing:** sign the bundle with a private upload key that is never committed, and let Play App Signing hold the
+  app key. `keystore/` is gitignored.
+- **Source code:** while this repository is public, anyone can read the code and build their own copy. Make it private
+  before launch if that matters.
+
+Backups can't unlock Pro: the Pro flag is never written to a backup file, and a restore only writes the app's own
+history and settings. Other apps can't open the paywall or backup screens, because they aren't exported.

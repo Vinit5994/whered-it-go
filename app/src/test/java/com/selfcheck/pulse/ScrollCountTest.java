@@ -633,6 +633,30 @@ public class ScrollCountTest {
         return out;
     }
 
+    @Test public void onlyPurchasesSignedByGooglePlayTurnOnPro() throws Exception {
+        java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("RSA");
+        g.initialize(2048);
+        java.security.KeyPair play = g.generateKeyPair(), fake = g.generateKeyPair();
+        String key = java.util.Base64.getEncoder().encodeToString(play.getPublic().getEncoded());
+        String json = "{\"packageName\":\"com.selfcheck.pulse\",\"productIds\":[\"pro\"],\"purchaseState\":0}";
+        assertTrue(Verify.purchase(key, json, sign(play, json), "com.selfcheck.pulse"));
+        assertFalse("signed by someone else", Verify.purchase(key, json, sign(fake, json), "com.selfcheck.pulse"));
+        assertFalse("no signature", Verify.purchase(key, json, "", "com.selfcheck.pulse"));
+        String edited = json.replace("pro", "pro\",\"x");
+        assertFalse("changed after signing", Verify.purchase(key, edited, sign(play, json), "com.selfcheck.pulse"));
+        String other = "{\"packageName\":\"com.other.app\",\"productIds\":[\"pro\"]}";
+        assertFalse("another app's purchase", Verify.purchase(key, other, sign(play, other), "com.selfcheck.pulse"));
+        String coins = "{\"packageName\":\"com.selfcheck.pulse\",\"productIds\":[\"coins\"]}";
+        assertFalse("another product", Verify.purchase(key, coins, sign(play, coins), "com.selfcheck.pulse"));
+    }
+
+    private static String sign(java.security.KeyPair k, String json) throws Exception {
+        java.security.Signature s = java.security.Signature.getInstance("SHA1withRSA");
+        s.initSign(k.getPrivate());
+        s.update(json.getBytes("UTF-8"));
+        return java.util.Base64.getEncoder().encodeToString(s.sign());
+    }
+
     @Test public void storyMathsComeFromTheAnswers() {
         assertEquals(46, Story.daysPerYear(3f));
         assertEquals(5, Story.wakingShare(3f));
