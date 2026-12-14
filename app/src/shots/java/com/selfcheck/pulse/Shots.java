@@ -327,6 +327,25 @@ public class Shots {
         save(lock, "49-lock-screen");
     }
 
+    @Test public void backup() throws Exception {
+        seed();
+        Backup.iterations = 1000;
+        BackupActivity.inline = true;
+        BackupActivity b = Robolectric.buildActivity(BackupActivity.class, BackupActivity.intent(app, BackupActivity.MODE_BACKUP)).setup().get();
+        save(b, "55-backup-phrase");
+        b.backupDone();
+        save(b, "55b-backup-saved");
+        String phrase = Backup.phrase(app);
+        byte[] file = Backup.make(app, phrase, System.currentTimeMillis());
+        BackupActivity r = Robolectric.buildActivity(BackupActivity.class, BackupActivity.intent(app, BackupActivity.MODE_RESTORE)).setup().get();
+        save(r, "56-restore-start");
+        r.pickedForTest(file);
+        r.phraseStep("Word 4, \"tabel\", isn't one of the phrase words. Check the spelling.");
+        save(r, "57-restore-words");
+        r.unlock(phrase, new android.widget.TextView(r));
+        save(r, "58-restore-confirm");
+    }
+
     @Test public void paywall() throws Exception {
         final java.util.List<Store.Plan> plans = java.util.Arrays.asList(
                 new Store.Plan(Pro.YEARLY, "₹365.00", 365_000_000L, "INR", "P1Y", 7, "y", null),

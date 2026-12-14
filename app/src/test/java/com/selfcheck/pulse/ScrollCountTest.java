@@ -494,6 +494,145 @@ public class ScrollCountTest {
         return out;
     }
 
+    private void freshBackupState() {
+        Backup.iterations = 1000;
+        BackupActivity.inline = true;
+        app.getSharedPreferences("backup", 0).edit().clear().commit();
+        app.getSharedPreferences("pulse_prefs", 0).edit().clear().commit();
+        Db.get(app).clearAll();
+    }
+
+    @Test public void phraseIsTwelveListWordsMadeOnce() {
+        freshBackupState();
+        String p = Backup.phrase(app);
+        assertEquals(12, p.split(" ").length);
+        for (String w : p.split(" ")) assertTrue(w, Backup.wordList(app).contains(w));
+        assertEquals("kept for the next backup", p, Backup.phrase(app));
+        assertEquals("abandon", Backup.wordList(app).get(0));
+        assertEquals("zoo", Backup.wordList(app).get(2047));
+    }
+
+    @Test public void typedPhraseIsCheckedWordByWord() throws Exception {
+        freshBackupState();
+        String p = Backup.phrase(app);
+        assertEquals(p, Backup.normalize(app, "  " + p.toUpperCase().replace(" ", "\n ") + " "));
+        try { Backup.normalize(app, "abandon ability able"); throw new AssertionError("3 words passed"); }
+        catch (Backup.BadPhrase e) { assertEquals("That's 3 words. The phrase has 12.", e.getMessage()); }
+        try { Backup.normalize(app, p.replaceFirst("^\\S+", "zzzz")); throw new AssertionError("bad word passed"); }
+        catch (Backup.BadPhrase e) { assertTrue(e.getMessage(), e.getMessage().startsWith("Word 1, \"zzzz\"")); }
+    }
+
+    @Test public void backupComesBackOnlyWithTheRightWords() throws Exception {
+        freshBackupState();
+        Db db = Db.get(app);
+        long id = db.insertPending(T, T - 900_000);
+        db.answer(id, 4, "wrote the report");
+        db.insertPending(T + 900_000, T);   // still waiting when the backup is made
+        new Prefs(app).setInterval(30);
+        new Prefs(app).setSetupDone(true);
+        ScrollCount.add(app, ScrollCount.REEL, 5, T);
+        ScrollCount.setLimit(app, 100);
+        ScrollCount.setConsented(app, true);
+        String phrase = Backup.phrase(app);
+        byte[] file = Backup.make(app, phrase, T);
+        String raw = new String(file, "ISO-8859-1");
+        assertFalse("the file is locked, not readable", raw.contains("wrote the report"));
+        assertTrue(raw.startsWith("WIG1"));
+
+        // A new phone: nothing there, counter consent not given yet
+        db.clearAll();
+        app.getSharedPreferences("pulse_prefs", 0).edit().clear().commit();
+        app.getSharedPreferences("scroll_counts", 0).edit().clear().commit();
+        app.getSharedPreferences("backup", 0).edit().clear().commit();
+        String other = Backup.phrase(app);
+        assertFalse(other.equals(phrase));
+        try { Backup.open(file, other); throw new AssertionError("wrong words opened it"); }
+        catch (Backup.BadPhrase e) { assertTrue(e.getMessage().contains("don't open this backup")); }
+        try { Backup.open("hello".getBytes(), phrase); throw new AssertionError("not a backup"); }
+        catch (Backup.BadFile e) { assertTrue(e.getMessage().contains("isn't a")); }
+
+        Backup.Contents c = Backup.open(file, phrase);
+        assertEquals(2, c.checkIns);
+        assertEquals(T, c.made);
+        Backup.apply(app, c, phrase);
+        List<Db.Entry> all = db.all();
+        assertEquals(2, all.size());
+        boolean found = false;
+        for (Db.Entry e : all) {
+            if ("wrote the report".equals(e.remark)) { found = true; assertEquals(4, e.rating); assertEquals(Db.DONE, e.status); }
+            else assertEquals("an old open prompt comes back as missed", Db.MISSED, e.status);
+        }
+        assertTrue(found);
+        assertEquals(30, new Prefs(app).interval());
+        assertTrue(new Prefs(app).setupDone());
+        assertEquals(5, ScrollCount.reels(app, T));
+        assertEquals(100, ScrollCount.limit(app));
+        assertFalse("the counter asks again on the new phone", ScrollCount.consented(app));
+        assertEquals("the next backup uses the same words", phrase, Backup.phrase(app));
+        assertTrue("Pro isn't in the file", Pro.active(app));
+    }
+
+    @Test public void backupScreenShowsTheWordsAndRestoreUnlocksTheFile() throws Exception {
+        freshBackupState();
+        new Prefs(app).setSetupDone(true);
+        long id = Db.get(app).insertPending(T, T - 900_000);
+        Db.get(app).answer(id, 5, "gym");
+        Activity b = Robolectric.buildActivity(BackupActivity.class, BackupActivity.intent(app, BackupActivity.MODE_BACKUP)).setup().get();
+        String phrase = Backup.phrase(app);
+        List<String> t = texts(root(b));
+        for (String w : phrase.split(" ")) assertTrue(w, t.contains(w));
+        assertTrue(t.toString(), t.contains("I wrote them down, save the file"));
+        assertTrue((b.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0);
+        find(root(b), "I wrote them down, save the file").performClick();
+        android.content.Intent save = shadowOf(b).getNextStartedActivity();
+        assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, save.getAction());
+        assertTrue(save.getStringExtra(android.content.Intent.EXTRA_TITLE).endsWith(".wig"));
+
+        byte[] file = Backup.make(app, phrase, T);
+        Db.get(app).clearAll();
+        BackupActivity r = Robolectric.buildActivity(BackupActivity.class, BackupActivity.intent(app, BackupActivity.MODE_RESTORE)).setup().get();
+        assertTrue(texts(root(r)).contains("Choose backup file"));
+        r.pickedForTest(file);
+        android.widget.EditText in = null;
+        for (View v : allViews(root(r))) if (v instanceof android.widget.EditText) in = (android.widget.EditText) v;
+        assertNotNull(in);
+        in.setText("abandon ability able");
+        find(root(r), "Unlock backup").performClick();
+        assertTrue(texts(root(r)).toString(), texts(root(r)).contains("That's 3 words. The phrase has 12."));
+        in.setText(phrase);
+        find(root(r), "Unlock backup").performClick();
+        t = texts(root(r));
+        assertTrue(t.toString(), t.contains("1 check-in, with scroll counts and settings"));
+        find(root(r), "Restore this backup").performClick();
+        t = texts(root(r));
+        assertTrue(t.toString(), t.contains("Every check-in, count and setting is on this phone now."));
+        assertEquals(1, Db.get(app).all().size());
+        assertEquals("gym", Db.get(app).all().get(0).remark);
+    }
+
+    @Test public void settingsAndWelcomeOfferBackup() {
+        freshBackupState();
+        Activity w = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertTrue(texts(root(w)).toString(), texts(root(w)).contains("New phone? Restore from a backup"));
+        assertTrue(texts(root(w)).contains("No account. Everything stays on your phone."));
+        new Prefs(app).setSetupDone(true);
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        click(root(a), "Settings");
+        List<String> t = texts(root(a));
+        assertTrue(t.toString(), t.contains("Back up to a file"));
+        assertTrue(t.contains("Restore from a backup"));
+        assertTrue(t.contains("Everything stays on this phone. No account, no servers, no ads. Payments go through Google Play."));
+        find(root(a), "Back up to a file").performClick();
+        assertEquals(BackupActivity.MODE_BACKUP, shadowOf(a).getNextStartedActivity().getStringExtra(BackupActivity.EXTRA_MODE));
+    }
+
+    private static List<View> allViews(View v) {
+        List<View> out = new ArrayList<>();
+        out.add(v);
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) out.addAll(allViews(((ViewGroup) v).getChildAt(i)));
+        return out;
+    }
+
     @Test public void storyMathsComeFromTheAnswers() {
         assertEquals(46, Story.daysPerYear(3f));
         assertEquals(5, Story.wakingShare(3f));

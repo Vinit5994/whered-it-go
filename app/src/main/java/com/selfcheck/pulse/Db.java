@@ -127,6 +127,28 @@ public final class Db extends SQLiteOpenHelper {
         getWritableDatabase().delete("entries", "_id=?", new String[]{String.valueOf(id)});
     }
 
+    /** Replaces every check-in with these, all at once (used when a backup is restored). */
+    public void replaceAll(List<Entry> list) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("entries", null, null);
+            for (Entry e : list) {
+                ContentValues v = new ContentValues();
+                v.put("slot", e.slot);
+                v.put("block_start", e.blockStart);
+                v.put("answered_at", e.answeredAt);
+                v.put("rating", e.rating);
+                v.put("remark", e.remark == null ? "" : e.remark);
+                v.put("status", e.status);
+                db.insert("entries", null, v);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
     public void clearAll() { getWritableDatabase().delete("entries", null, null); }
 
     public Entry find(long id) {

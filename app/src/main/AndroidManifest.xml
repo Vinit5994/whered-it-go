@@ -60,6 +60,11 @@
             android:taskAffinity="com.selfcheck.pulse.lock" />
 
         <activity
+            android:name=".BackupActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".PaywallActivity"
             android:exported="false"
             android:windowSoftInputMode="stateHidden" />

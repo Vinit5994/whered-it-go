@@ -696,10 +696,17 @@ public class MainActivity extends Activity {
             }
         });
         col.addView(start, Ui.lp(-1, -2));
-        TextView smallPrint = Ui.text(this, "Takes about a minute. Nothing leaves your phone.", 13, Ui.MUTED, Ui.REGULAR);
+        TextView smallPrint = Ui.text(this, "No account. Everything stays on your phone.", 13, Ui.MUTED, Ui.REGULAR);
         smallPrint.setGravity(Gravity.CENTER);
         smallPrint.setPadding(0, Ui.dp(this, 12), 0, 0);
         col.addView(smallPrint, Ui.lp(-1, -2));
+        TextView restore = Ui.linkButton(this, "New phone? Restore from a backup", Ui.SUB);
+        restore.setTextSize(14);
+        restore.setGravity(Gravity.CENTER);
+        restore.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(BackupActivity.intent(MainActivity.this, BackupActivity.MODE_RESTORE)); }
+        });
+        col.addView(restore, Ui.lp(-1, -2));
         if (animate) {
             logo.animateIn(0);
             Ui.reveal(title, 200);
@@ -1496,6 +1503,25 @@ public class MainActivity extends Activity {
             data.addView(test);
             data.addView(Ui.divider(this, Ui.LINE_SOFT));
         }
+        TextView backup = Ui.linkButton(this, "Back up to a file", Ui.INK);
+        backup.setMinHeight(Ui.dp(this, 56));
+        backup.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(BackupActivity.intent(MainActivity.this, BackupActivity.MODE_BACKUP)); }
+        });
+        data.addView(backup);
+        long saved = Backup.lastSaved(this);
+        TextView savedLine = Ui.text(this, saved > 0 ? "Last saved " + BackupActivity.when(saved) + ". Locked with your 12 words."
+                : "Locked with 12 words only you have. Move to a new phone with it.", 13, Ui.MUTED, Ui.REGULAR);
+        savedLine.setPadding(0, 0, 0, Ui.dp(this, 12));
+        data.addView(savedLine);
+        data.addView(Ui.divider(this, Ui.LINE_SOFT));
+        TextView restoreRow = Ui.linkButton(this, "Restore from a backup", Ui.INK);
+        restoreRow.setMinHeight(Ui.dp(this, 56));
+        restoreRow.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(BackupActivity.intent(MainActivity.this, BackupActivity.MODE_RESTORE)); }
+        });
+        data.addView(restoreRow);
+        data.addView(Ui.divider(this, Ui.LINE_SOFT));
         TextView export = Ui.linkButton(this, "Export check-ins as CSV", Ui.INK);
         export.setMinHeight(Ui.dp(this, 56));
         export.setOnClickListener(new View.OnClickListener() {
@@ -1530,7 +1556,7 @@ public class MainActivity extends Activity {
         data.addView(privacy);
         col.addView(data, Ui.lp(-1, -2));
         col.addView(Ui.grow(this));
-        TextView foot = Ui.text(this, "Everything stays on this phone. No account, and payments go through Google Play.", 13, Ui.MUTED, Ui.REGULAR);
+        TextView foot = Ui.text(this, "Everything stays on this phone. No account, no servers, no ads. Payments go through Google Play.", 13, Ui.MUTED, Ui.REGULAR);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(Ui.dp(this, 10), Ui.dp(this, 28), Ui.dp(this, 10), 0);
         col.addView(foot, Ui.lp(-1, -2));

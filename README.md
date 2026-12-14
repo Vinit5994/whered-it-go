@@ -53,6 +53,12 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 - Light motion that turns off with the phone's "Remove animations" setting.
 - No account. Everything stays on the phone.
 
+### Backup with a 12-word phrase (no account)
+- Settings → Back up to a file: shows a 12-word recovery phrase (standard BIP39 English list, 132 bits, made once per phone) and saves one `.wig` file where the user picks (Drive, storage, laptop).
+- The file is AES-256-GCM, key from PBKDF2-HMAC-SHA256 (210,000 rounds) over the phrase with a random salt. It holds check-ins, scroll counts, limits, settings and setup answers. Not Pro (Google Play restores it) and not the counter's consent (asked again on the new phone).
+- Restore: on the welcome screen ("New phone? Restore from a backup") or in Settings. Pick the file, type the 12 words, confirm. A wrong word fails the GCM check, so nothing half-restores.
+- Pitch: no account, no servers, no ads; nothing leaves the phone unless the user saves a backup or exports a CSV.
+
 ### Free and Pro
 - Free: Time check-ins, and Scroll counts Instagram Reels only, with the last 7 days of history in view.
 - Pro: everything in all five apps (posts, stories, Shorts, Snapchat, Pinterest, X), the hard lock at a daily limit, all history (7 days, 30 days or every day since the first check-in) and CSV export.
