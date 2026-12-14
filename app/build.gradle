@@ -2,13 +2,13 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'com.selfcheck.pulse'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'com.selfcheck.pulse'
         minSdk 26
-        targetSdk 34
-        versionCode 6
-        versionName '3.0'
+        targetSdk 36
+        versionCode 7
+        versionName '3.1'
     }
     signingConfigs {
         debug {
@@ -22,10 +22,13 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+    // Google Play Billing (Pro) lives in its own folder, so build.sh can still make a test build without the library.
+    sourceSets { main { java.srcDirs += 'src/billing/java' } }
     testOptions { unitTests.includeAndroidResources = true }
 }
 
 dependencies {
+    implementation 'com.android.billingclient:billing:9.2.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.13'
     testImplementation 'androidx.test:core:1.6.1'

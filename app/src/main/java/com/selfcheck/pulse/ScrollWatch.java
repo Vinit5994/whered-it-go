@@ -39,7 +39,7 @@ public class ScrollWatch extends AccessibilityService {
     /** Everything the service does with one event (kept apart from AccessibilityEvent so it can be tested). */
     void handle(String pkg, int type, List<String> ids, int index, long now) {
         ScrollCount.App app = ScrollCount.app(pkg);
-        if (app == null || !ScrollCount.tracking(this) || !ScrollCount.appOn(this, pkg)) return;
+        if (app == null || !ScrollCount.tracking(this) || !ScrollCount.counted(this, pkg)) return;
         Long seen = lastSeen.get(pkg);
         long last = seen != null ? seen : ScrollCount.lastSeen(this, pkg);
         if (ScrollCount.justOpened(last, now) && ScrollCount.popupOn(this)) showCount(now);
@@ -178,7 +178,7 @@ public class ScrollWatch extends AccessibilityService {
     static String topParts(Context c, long now, int max) {
         List<int[]> all = new ArrayList<>();
         for (ScrollCount.App a : ScrollCount.APPS) {
-            if (!ScrollCount.appOn(c, a.pkg)) continue;
+            if (!ScrollCount.counted(c, a.pkg)) continue;
             for (int k : a.kinds) {
                 int n = ScrollCount.count(c, k, now);
                 if (n > 0) all.add(new int[]{k, n});

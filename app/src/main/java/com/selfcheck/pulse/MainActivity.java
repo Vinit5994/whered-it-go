@@ -108,6 +108,8 @@ public class MainActivity extends Activity {
         super.onResume();
         if (p.setupDone()) Alarms.reschedule(this);
         render();
+        // Ask Google Play whether Pro is still active (a lapsed or refunded plan turns it off).
+        Pro.refresh(this, new Runnable() { @Override public void run() { if (!isFinishing()) render(); } });
         handler.removeCallbacks(tick);
         handler.post(tick);
     }
@@ -162,6 +164,9 @@ public class MainActivity extends Activity {
     }
 
     private boolean isSetup(int pg) { return pg >= SETUP; }
+
+    /** Draws the current page again, after something outside it changed (like the free app). */
+    void refresh() { render(); }
 
     private void render() {
         if (typer != null) { handler.removeCallbacks(typer); typer = null; }
@@ -587,6 +592,11 @@ public class MainActivity extends Activity {
     /** Next step, or finish after the last one. */
     private void advance() {
         int step = page - SETUP;
+        // The Pro offer comes once, right after the pledge, on top of the next step.
+        if (step >= 1 && step <= flow.length && flow[step - 1] == Story.PLEDGE && !Pro.offerSeen(this) && !Pro.active(this)) {
+            Pro.setOfferSeen(this);
+            PaywallActivity.open(this, PaywallActivity.FROM_STORY);
+        }
         if (step >= flow.length) finishFlow();
         else go(page + 1);
     }
@@ -1213,7 +1223,11 @@ public class MainActivity extends Activity {
         TextView toggle = Ui.linkButton(this, monthView ? "Show 7 days" : "Show 30 days", Ui.INK);
         toggle.setTextSize(14);
         toggle.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { monthView = !monthView; render(); }
+            @Override public void onClick(View v) {
+                if (!monthView && !Pro.active(MainActivity.this)) { PaywallActivity.open(MainActivity.this, PaywallActivity.FROM_HISTORY); return; }
+                monthView = !monthView;
+                render();
+            }
         });
         range0.addView(toggle);
         col.addView(range0, Ui.lp(-1, -2));
@@ -1322,7 +1336,37 @@ public class MainActivity extends Activity {
         return wrap;
     }
 
+    /** Settings: Pro status, with the way to get it, restore it or manage it in Google Play. */
+    private View proGroup() {
+        LinearLayout g = Ui.group(this);
+        final boolean pro = Pro.active(this);
+        LinearLayout row = Ui.hbox(this);
+        row.setMinimumHeight(Ui.dp(this, 64));
+        row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        LinearLayout texts = Ui.vbox(this);
+        texts.addView(Ui.text(this, pro ? "Pro is on" : "Free", 16, Ui.INK, Ui.REGULAR));
+        texts.addView(Ui.text(this, pro ? "All four apps, 30 days of history, export"
+                : "Counting " + Story.appName(Pro.freeApp(this)) + ", 7 days of history", 13, Ui.MUTED, Ui.REGULAR));
+        row.addView(texts, Ui.weight(1));
+        g.addView(row);
+        g.addView(Ui.divider(this, Ui.LINE_SOFT));
+        TextView act = Ui.linkButton(this, pro ? "Manage subscription" : "See Pro", pro ? Ui.INK : Ui.SCROLL);
+        act.setMinHeight(Ui.dp(this, 56));
+        act.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (pro) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Pro.MANAGE_URL))); } catch (RuntimeException ignored) {}
+                } else {
+                    PaywallActivity.open(MainActivity.this, PaywallActivity.FROM_SETTINGS);
+                }
+            }
+        });
+        g.addView(act);
+        return g;
+    }
+
     private void shareCsv() {
+        if (!Pro.active(this)) { PaywallActivity.open(this, PaywallActivity.FROM_EXPORT); return; }
         StringBuilder sb = new StringBuilder("date,from,to,status,rating,note\n");
         SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         SimpleDateFormat tf = new SimpleDateFormat("HH:mm", Locale.US);
@@ -1403,6 +1447,10 @@ public class MainActivity extends Activity {
         gap(col, 8);
         col.addView(settingsUi.accessGroup(), Ui.lp(-1, -2));
         gap(col, 28);
+        col.addView(sectionLabel("Pro", Ui.SCROLL));
+        gap(col, 8);
+        col.addView(proGroup(), Ui.lp(-1, -2));
+        gap(col, 28);
         col.addView(sectionLabel("Your data", Ui.INK));
         gap(col, 8);
         LinearLayout data = Ui.group(this);
@@ -1451,7 +1499,7 @@ public class MainActivity extends Activity {
         data.addView(privacy);
         col.addView(data, Ui.lp(-1, -2));
         col.addView(Ui.grow(this));
-        TextView foot = Ui.text(this, "Everything stays on this phone. " + Ui.APP_NAME + " has no account and no internet access.", 13, Ui.MUTED, Ui.REGULAR);
+        TextView foot = Ui.text(this, "Everything stays on this phone. No account, and payments go through Google Play.", 13, Ui.MUTED, Ui.REGULAR);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(Ui.dp(this, 10), Ui.dp(this, 28), Ui.dp(this, 10), 0);
         col.addView(foot, Ui.lp(-1, -2));

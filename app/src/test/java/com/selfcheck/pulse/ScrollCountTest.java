@@ -50,6 +50,10 @@ public class ScrollCountTest {
         Db.resetForTests();
         app = RuntimeEnvironment.getApplication();
         app.getSharedPreferences("scroll_counts", 0).edit().clear().commit();
+        app.getSharedPreferences("story", 0).edit().clear().commit();
+        // These tests count every app, as Pro does; the Free rules have their own test.
+        app.getSharedPreferences("pro", 0).edit().clear().putBoolean("active", true).commit();
+        Pro.testStore = null;
     }
 
     @Test public void tellsTheFeedsApart() {
@@ -216,6 +220,124 @@ public class ScrollCountTest {
         String all = String.join(" | ", texts(d.getWindow().getDecorView()));
         assertTrue(all, all.contains("Allow restricted settings"));
         assertTrue(all.contains("Open settings"));
+    }
+
+    @Test public void freeCountsTheOneAppTheyScrollMost() {
+        Pro.setActive(app, false);
+        Story.setTopApp(app, ScrollCount.YOUTUBE);
+        assertEquals(ScrollCount.YOUTUBE, Pro.freeApp(app));
+        ScrollWatch w = Robolectric.setupService(ScrollWatch.class);
+        w.handle(YT, AccessibilityEvent.TYPE_VIEW_SCROLLED, SHORTS, 4, T);
+        w.handle(YT, AccessibilityEvent.TYPE_VIEW_SCROLLED, SHORTS, 5, T + 1000);
+        w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 1, T + 60_000);
+        w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 2, T + 61_000);
+        assertEquals(1, ScrollCount.shorts(app, T));
+        assertEquals("Instagram isn't counted on Free", 0, ScrollCount.reels(app, T));
+        assertEquals("YouTube", ScrollCount.appsOnText(app));
+        // Pro counts every app
+        Pro.setActive(app, true);
+        w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 3, T + 62_000);
+        w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 4, T + 63_000);
+        w.handle(IG, AccessibilityEvent.TYPE_VIEW_SCROLLED, REELS, 5, T + 64_000);
+        assertTrue(ScrollCount.reels(app, T) > 0);
+        assertEquals("Instagram, YouTube, Snapchat and Pinterest", ScrollCount.appsOnText(app));
+    }
+
+    @Test public void freeScrollTabOffersTheOtherApps() {
+        Pro.setActive(app, false);
+        new Prefs(app).setSetupDone(true);
+        Settings.Secure.putString(app.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                new ComponentName(app, ScrollWatch.class).flattenToString());
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        click(root(a), "Scroll");
+        List<String> t = texts(root(a));
+        assertTrue(t.toString(), t.contains("Count YouTube, Snapchat and Pinterest too"));
+        assertTrue(t.contains("Free counts one app. Pro counts all four."));
+        click(root(a), "Settings");
+        t = texts(root(a));
+        assertTrue(t.toString(), t.contains("Counting Instagram, 7 days of history"));
+        assertTrue(t.contains("See Pro"));
+    }
+
+    @Test public void paywallShowsPlayPricesAndTerms() {
+        final List<Store.Plan> bought = new ArrayList<>();
+        final Store.Listener[] l = new Store.Listener[1];
+        final List<Store.Plan> plans = Arrays.asList(
+                new Store.Plan(Pro.YEARLY, "₹999.00", 999_000_000L, "INR", "P1Y", 7, "y", null),
+                new Store.Plan(Pro.MONTHLY, "₹149.00", 149_000_000L, "INR", "P1M", 0, "m", null));
+        Pro.setActive(app, false);
+        Pro.testStore = new Store() {
+            @Override public boolean available() { return true; }
+            @Override public void start(Listener x) { l[0] = x; x.onPlans(plans); }
+            @Override public void buy(Activity a, Plan p) { bought.add(p); }
+            @Override public void restore() {}
+            @Override public void stop() {}
+        };
+        try {
+            Activity a = Robolectric.buildActivity(PaywallActivity.class,
+                    PaywallActivity.intent(app, PaywallActivity.FROM_APP + ScrollCount.SNAPCHAT)).setup().get();
+            List<String> t = texts(root(a));
+            assertTrue(t.toString(), t.contains("Free counts one app. Counting Snapchat too is part of Pro."));
+            assertTrue(t.contains("₹999.00"));
+            assertTrue("yearly is picked first", t.contains("Start my 7-day free trial"));
+            String fine = null;
+            for (String s : t) if (s.startsWith("Free for 7 days, then ₹999.00 a year from ")) fine = s;
+            assertNotNull(t.toString(), fine);
+            assertTrue(fine.contains("Renews automatically until you cancel"));
+            assertTrue(fine.contains("Payments and subscriptions"));
+            assertNotNull("a close button", described(root(a), "Close"));
+            // The monthly plan has no trial and says what is charged today
+            described(root(a), "Monthly, ₹149.00 a month").performClick();
+            t = texts(root(a));
+            assertTrue(t.toString(), t.contains("Get Pro for ₹149.00 a month"));
+            assertTrue(t.contains("₹149.00 a month, charged today. Renews automatically until you cancel. Cancel any time in Google Play, under Payments and subscriptions."));
+            find(root(a), "Get Pro for ₹149.00 a month").performClick();
+            assertEquals(1, bought.size());
+            assertEquals(Pro.MONTHLY, bought.get(0).basePlan);
+            // Google Play reports the purchase: Pro turns on
+            l[0].onPro(true);
+            assertTrue(Pro.active(app));
+            assertTrue(texts(root(a)).contains("All four apps are counted from now on."));
+        } finally {
+            Pro.testStore = null;
+        }
+    }
+
+    @Test public void paywallWithoutBillingSellsNothing() {
+        Pro.setActive(app, false);
+        Activity a = Robolectric.buildActivity(PaywallActivity.class, PaywallActivity.intent(app, PaywallActivity.FROM_STORY)).setup().get();
+        List<String> t = texts(root(a));
+        assertTrue(t.toString(), t.contains("Pro isn't available yet"));
+        assertFalse(find(root(a), "Pro isn't available yet").isEnabled());
+    }
+
+    @Test public void planMaths() {
+        Store.Plan y = new Store.Plan(Pro.YEARLY, "$11.99", 11_990_000L, "USD", "P1Y", 0, "y", null);
+        assertEquals("year", y.unit());
+        assertTrue(y.perMonth(), y.perMonth().contains("1.00"));
+        assertEquals(7, Store.Plan.days("P7D"));
+        assertEquals(14, Store.Plan.days("P2W"));
+        assertEquals(30, Store.Plan.days("P1M"));
+        assertEquals("month", new Store.Plan(Pro.MONTHLY, "$1.99", 1_990_000L, "USD", "P1M", 0, "m", null).unit());
+        assertNull(new Store.Plan(Pro.MONTHLY, "$1.99", 1_990_000L, "USD", "P1M", 0, "m", null).perMonth());
+    }
+
+    private static View described(View v, String desc) {
+        if (desc.contentEquals(String.valueOf(v.getContentDescription()))) return v;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            View f = described(((ViewGroup) v).getChildAt(i), desc);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    private static View find(View v, String text) {
+        if (v instanceof TextView && text.contentEquals(((TextView) v).getText())) return v;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            View f = find(((ViewGroup) v).getChildAt(i), text);
+            if (f != null) return f;
+        }
+        return null;
     }
 
     private static View root(Activity a) { return a.getWindow().getDecorView(); }

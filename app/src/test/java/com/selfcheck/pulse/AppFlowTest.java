@@ -45,6 +45,8 @@ public class AppFlowTest {
         Db.resetForTests();
         Overlay.dismiss();
         app = RuntimeEnvironment.getApplication();
+        app.getSharedPreferences("pro", 0).edit().clear().commit();
+        Pro.testStore = null;
     }
 
     private static List<View> all(View v) {
@@ -199,6 +201,12 @@ public class AppFlowTest {
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1600));
         assertTrue(Story.pledged(app));
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        // The Pro offer opens once, right after the pledge
+        Intent offer = shadowOf(c.get()).getNextStartedActivity();
+        assertNotNull(offer);
+        assertEquals(PaywallActivity.class.getName(), offer.getComponent().getClassName());
+        assertEquals(PaywallActivity.FROM_STORY, offer.getStringExtra(PaywallActivity.EXTRA_FROM));
+        assertTrue(Pro.offerSeen(app));
         // Step 1: pick the parts (both are picked at first; a tap toggles)
         assertTrue(has(root, "What do you want to track?"));
         assertTrue(has(root, "Step 1 of 6"));
@@ -243,7 +251,19 @@ public class AppFlowTest {
         // Step 4: Scroll, which apps
         assertTrue(has(root, "Which apps should I count?"));
         assertTrue(has(root, "Snapchat"));
-        assertTrue(has(root, "Spotlight videos and stories"));
+        assertTrue(contains(root, "Spotlight videos and stories"));
+        // Free counts one app: Instagram, the one they said takes most of their time
+        assertEquals(ScrollCount.INSTAGRAM, Pro.freeApp(app));
+        assertTrue(contains(root, "Pro · "));
+        described(root, "Pinterest").performClick();
+        android.app.AlertDialog swap = (android.app.AlertDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestDialog();
+        assertNotNull("switching on a second app offers a swap or Pro", swap);
+        assertFalse(ScrollCount.counted(app, ScrollCount.PINTEREST));
+        swap.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
+        idle();
+        assertEquals(ScrollCount.PINTEREST, Pro.freeApp(app));
+        assertTrue(ScrollCount.counted(app, ScrollCount.PINTEREST));
+        assertFalse(ScrollCount.counted(app, ScrollCount.INSTAGRAM));
         described(root, "Pinterest").performClick();
         assertFalse(ScrollCount.appOn(app, ScrollCount.PINTEREST));
         int[] next = place(root, text(root, "Next"));
@@ -296,6 +316,13 @@ public class AppFlowTest {
         idle();
         assertTrue(has(root, "average this week"));
         assertTrue(has(root, "Pause"));
+        // 30 days is part of Pro
+        text(root, "Show 30 days").performClick();
+        idle();
+        Intent locked = shadowOf(c.get()).getNextStartedActivity();
+        assertEquals(PaywallActivity.FROM_HISTORY, locked.getStringExtra(PaywallActivity.EXTRA_FROM));
+        assertFalse(has(root, "average, last 30 days"));
+        Pro.setActive(app, true);
         text(root, "Show 30 days").performClick();
         idle();
         assertTrue(has(root, "average, last 30 days"));

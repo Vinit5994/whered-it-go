@@ -47,7 +47,13 @@ The app has two parts, each with its own tab and colour: **Time** (orange) and *
 
 ### Both
 - Light motion that turns off with the phone's "Remove animations" setting.
-- No internet permission, no account. Everything stays on the phone.
+- No account. Everything stays on the phone.
+
+### Free and Pro
+- Free: Time check-ins, and Scroll counts one app (the one picked as "takes most of my time", or another they swap to), with 7 days of history.
+- Pro: all four apps, 30 days of history and CSV export. A Google Play subscription "pro" with base plans "yearly" and "monthly"; a free-trial offer on a base plan shows as a trial. The offer opens once after the pledge, then only from locked spots.
+- Billing code is in `app/src/billing` (Google Play Billing Library 9.2.1) and only goes into the Gradle build. `build.sh` makes a test build without it, where the offer says Pro isn't available.
+- Before release: in Play Console, create the subscription "pro" with base plans "yearly" and "monthly" (and a 7-day free-trial offer), then test with license testers on a testing track.
 
 ## Look
 

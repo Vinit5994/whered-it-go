@@ -174,7 +174,7 @@ public final class ScrollCount {
     /** Everything scrolled that day, across the apps that are switched on. */
     public static int total(Context c, long dayMs) {
         int n = 0;
-        for (App a : APPS) if (appOn(c, a.pkg)) n += appTotal(c, a, dayMs);
+        for (App a : APPS) if (counted(c, a.pkg)) n += appTotal(c, a, dayMs);
         return n;
     }
 
@@ -205,13 +205,16 @@ public final class ScrollCount {
     public static boolean appOn(Context c, String pkg) { return sp(c).getBoolean("app_" + pkg, true); }
     public static void setAppOn(Context c, String pkg, boolean v) { sp(c).edit().putBoolean("app_" + pkg, v).apply(); }
 
+    /** Switched on and part of their plan (Free counts one app, Pro all four). */
+    public static boolean counted(Context c, String pkg) { return appOn(c, pkg) && Pro.counts(c, pkg); }
+
     /** Names of the apps switched on, e.g. "Instagram, YouTube and Pinterest". */
     public static String appsOnText(Context c) {
         StringBuilder sb = new StringBuilder();
         int on = 0, seen = 0;
-        for (App a : APPS) if (appOn(c, a.pkg)) on++;
+        for (App a : APPS) if (counted(c, a.pkg)) on++;
         for (App a : APPS) {
-            if (!appOn(c, a.pkg)) continue;
+            if (!counted(c, a.pkg)) continue;
             seen++;
             if (seen > 1) sb.append(seen == on ? " and " : ", ");
             sb.append(a.name);

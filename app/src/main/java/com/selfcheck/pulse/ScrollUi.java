@@ -84,11 +84,11 @@ public final class ScrollUi {
 
         // Each app's share of today, as one bar
         int on = 0;
-        for (ScrollCount.App app : ScrollCount.APPS) if (ScrollCount.appOn(a, app.pkg)) on++;
+        for (ScrollCount.App app : ScrollCount.APPS) if (ScrollCount.counted(a, app.pkg)) on++;
         int[] vals = new int[on], cols = new int[on];
         int k = 0;
         for (ScrollCount.App app : ScrollCount.APPS) {
-            if (!ScrollCount.appOn(a, app.pkg)) continue;
+            if (!ScrollCount.counted(a, app.pkg)) continue;
             vals[k] = ScrollCount.appTotal(a, app, now);
             cols[k++] = app.color;
         }
@@ -104,12 +104,17 @@ public final class ScrollUi {
         LinearLayout apps = Ui.group(a);
         boolean first = true;
         for (ScrollCount.App app : ScrollCount.APPS) {
-            if (!ScrollCount.appOn(a, app.pkg)) continue;
+            if (!ScrollCount.counted(a, app.pkg)) continue;
             if (!first) apps.addView(Ui.divider(a, Ui.LINE_SOFT));
             first = false;
             apps.addView(appRow(a, app, now));
         }
         if (first) apps.addView(Ui.text(a, "No apps picked. Choose some in Settings.", 15, Ui.MUTED, Ui.REGULAR));
+        View locked = lockedRow(a);
+        if (locked != null) {
+            apps.addView(Ui.divider(a, Ui.LINE_SOFT));
+            apps.addView(locked);
+        }
         col.addView(apps, Ui.lp(-1, -2));
         anim.add(apps);
         col.addView(Ui.space(a, 28));
@@ -225,9 +230,16 @@ public final class ScrollUi {
 
     // ---------------- Setup steps ----------------
 
-    /** One switch per app, in the Scroll colour. */
-    static View appsGroup(final Activity a, SettingsUi s, final Runnable onChange) {
-        LinearLayout g = Ui.group(a);
+    /** One switch per app, in the Scroll colour. On Free only one app counts; switching on another offers a swap or Pro. */
+    static View appsGroup(final Activity a, final SettingsUi s, final Runnable onChange) {
+        final LinearLayout g = Ui.group(a);
+        fillApps(a, s, g, onChange);
+        return g;
+    }
+
+    private static void fillApps(final Activity a, final SettingsUi s, final LinearLayout g, final Runnable onChange) {
+        g.removeAllViews();
+        final boolean pro = Pro.active(a);
         for (int i = 0; i < ScrollCount.APPS.length; i++) {
             final ScrollCount.App app = ScrollCount.APPS[i];
             if (i > 0) g.addView(Ui.divider(a, Ui.LINE_SOFT));
@@ -235,15 +247,71 @@ public final class ScrollUi {
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.dp(a, 32), Ui.dp(a, 32));
             bl.rightMargin = Ui.dp(a, 14);
             row.addView(badge(a, app, 32), bl);
-            row.addView(s.switchRow(app.name, app.what(), ScrollCount.appOn(a, app.pkg), new CompoundButton.OnCheckedChangeListener() {
-                @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+            final boolean free = pro || app.pkg.equals(Pro.freeApp(a));
+            String desc = free ? app.what() : "Pro · " + app.what();
+            row.addView(s.switchRow(app.name, desc, ScrollCount.counted(a, app.pkg), new CompoundButton.OnCheckedChangeListener() {
+                @Override public void onCheckedChanged(final CompoundButton b, boolean v) {
+                    if (v && !free) {
+                        b.setOnCheckedChangeListener(null);
+                        b.setChecked(false);
+                        b.setOnCheckedChangeListener(this);
+                        swap(a, app, new Runnable() {
+                            @Override public void run() { fillApps(a, s, g, onChange); if (onChange != null) onChange.run(); }
+                        });
+                        return;
+                    }
                     ScrollCount.setAppOn(a, app.pkg, v);
                     if (onChange != null) onChange.run();
                 }
             }, Ui.SCROLL), Ui.weight(1));
             g.addView(row, Ui.lp(-1, -2));
         }
-        return g;
+    }
+
+    /** "Free counts one app": count this one instead, or see Pro. */
+    static void swap(final Activity a, final ScrollCount.App app, final Runnable done) {
+        String now = Story.appName(Pro.freeApp(a));
+        new android.app.AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle("Free counts one app")
+                .setMessage("You're counting " + now + ". Count " + app.name + " instead, or get Pro to count all four.")
+                .setPositiveButton("See Pro", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        PaywallActivity.open(a, PaywallActivity.FROM_APP + app.pkg);
+                    }
+                })
+                .setNegativeButton("Count " + app.name, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        Pro.setFreeApp(a, app.pkg);
+                        ScrollCount.setAppOn(a, app.pkg, true);
+                        done.run();
+                    }
+                })
+                .show();
+    }
+
+    /** On Free, a row under today's apps for the ones not counted. Null on Pro. */
+    static View lockedRow(final Activity a) {
+        if (Pro.active(a)) return null;
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (ScrollCount.App app : ScrollCount.APPS) if (!Pro.counts(a, app.pkg)) names.add(app.name);
+        if (names.isEmpty()) return null;
+        LinearLayout row = Ui.hbox(a);
+        row.setMinimumHeight(Ui.dp(a, 56));
+        row.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
+        LinearLayout texts = Ui.vbox(a);
+        texts.addView(Ui.text(a, "Count " + Story.join(names) + " too", 15, Ui.INK, Ui.MEDIUM));
+        texts.addView(Ui.text(a, "Free counts one app. Pro counts all four.", 13, Ui.MUTED, Ui.REGULAR));
+        row.addView(texts, Ui.weight(1));
+        TextView tag = Ui.text(a, "Pro", 13, 0xFFFFFFFF, Ui.MEDIUM);
+        tag.setPadding(Ui.dp(a, 12), Ui.dp(a, 5), Ui.dp(a, 12), Ui.dp(a, 6));
+        tag.setBackground(Ui.gradient(Ui.SCROLL, Ui.SCROLL_2, Ui.dp(a, 999)));
+        row.addView(tag);
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { PaywallActivity.open(a, PaywallActivity.FROM_SETTINGS); }
+        });
+        return row;
     }
 
     /** "You guessed 150 a day. Yesterday: 312." Only once there's a full day counted and a guess to hold it to. */

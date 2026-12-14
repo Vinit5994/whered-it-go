@@ -37,6 +37,8 @@ public class Shots {
     @Before public void setUp() {
         Db.resetForTests();
         app = RuntimeEnvironment.getApplication();
+        app.getSharedPreferences("pro", 0).edit().clear().commit();
+        Pro.testStore = null;
     }
 
     static void save(Activity a, String name) throws Exception {
@@ -271,10 +273,16 @@ public class Shots {
         seedScroll();
         a = Robolectric.buildActivity(MainActivity.class).setup().get();
         tab(a, "Scroll");
-        save(a, "42-scroll-on");
-        saveScroll(a, "42b-scroll-on-full");
+        save(a, "42-scroll-on-free");
+        saveScroll(a, "42b-scroll-on-free-full");
         tab(a, "Settings");
-        saveScroll(a, "43-settings-full");
+        saveScroll(a, "43-settings-free-full");
+        Pro.setActive(app, true);
+        a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        tab(a, "Scroll");
+        save(a, "42c-scroll-on-pro");
+        tab(a, "Settings");
+        saveScroll(a, "43b-settings-pro-full");
         ScrollCount.setLastIds(app, ScrollCount.INSTAGRAM, "counted as reels: clips_viewer_view_pager, root");
         ScrollUi.whatItSees(a);
         d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
@@ -287,5 +295,50 @@ public class Shots {
         bg.setPadding(0, Ui.dp(a, 44), 0, Ui.dp(a, 24));
         bg.addView(ScrollWatch.card(a, System.currentTimeMillis()));
         saveView(bg, a.getResources().getDisplayMetrics().widthPixels, "45-popup-card");
+    }
+
+    @Test public void paywall() throws Exception {
+        final java.util.List<Store.Plan> plans = java.util.Arrays.asList(
+                new Store.Plan(Pro.YEARLY, "₹999.00", 999_000_000L, "INR", "P1Y", 7, "y", null),
+                new Store.Plan(Pro.MONTHLY, "₹149.00", 149_000_000L, "INR", "P1M", 0, "m", null));
+        final Store.Listener[] l = new Store.Listener[1];
+        Pro.testStore = new Store() {
+            @Override public boolean available() { return true; }
+            @Override public void start(Listener x) { l[0] = x; x.onPlans(plans); }
+            @Override public void buy(Activity a, Plan p) {}
+            @Override public void restore() {}
+            @Override public void stop() {}
+        };
+        try {
+            ScrollCount.setGuess(app, 150, 3f);
+            Activity a = Robolectric.buildActivity(PaywallActivity.class, PaywallActivity.intent(app, PaywallActivity.FROM_STORY)).setup().get();
+            save(a, "50-paywall");
+            saveScroll(a, "50b-paywall-full");
+            Activity m = Robolectric.buildActivity(PaywallActivity.class, PaywallActivity.intent(app, PaywallActivity.FROM_APP + ScrollCount.YOUTUBE)).setup().get();
+            View monthly = find(m, "Monthly, ₹149.00 a month");
+            monthly.performClick();
+            save(m, "51-paywall-monthly-from-app");
+            l[0].onPro(true);
+            save(m, "52-pro-on");
+            Activity o = Robolectric.buildActivity(PaywallActivity.class, PaywallActivity.intent(app, PaywallActivity.FROM_SETTINGS)).setup().get();
+            save(o, "53-pro-owned");
+            Pro.setActive(app, false);
+            Pro.testStore = null;
+            Activity n = Robolectric.buildActivity(PaywallActivity.class, PaywallActivity.intent(app, PaywallActivity.FROM_HISTORY)).setup().get();
+            save(n, "54-paywall-no-billing");
+        } finally {
+            Pro.testStore = null;
+        }
+    }
+
+    private static View find(Activity a, String desc) {
+        java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+        q.add(a.getWindow().getDecorView());
+        while (!q.isEmpty()) {
+            View v = q.poll();
+            if (desc.contentEquals(String.valueOf(v.getContentDescription()))) return v;
+            if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) q.add(((android.view.ViewGroup) v).getChildAt(i));
+        }
+        throw new AssertionError("no " + desc);
     }
 }
